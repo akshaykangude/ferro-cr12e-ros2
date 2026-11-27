@@ -1,0 +1,8 @@
+# Tells moveit_configs_utils where the robot model is (silences "Cannot infer URDF/SRDF").
+moveit_setup_assistant_config:
+  urdf:
+    package: ferro_description
+    relative_path: urdf/ferro.urdf.xacro
+    xacro_args: ros2_control_mode:=none
+  srdf:
+    relative_path: config/ferro.srdf.xacro

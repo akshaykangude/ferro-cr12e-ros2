@@ -1,0 +1,20 @@
+moveit_setup_assistant_config:
+  urdf:
+    package: ferro_description
+    relative_path: urdf/ferro.urdf.xacro
+    xacro_args: ee:=gripper_2f ros2_control_mode:=none
+  srdf:
+    relative_path: config/ferro.srdf
+  package_settings:
+    author_name: Akshay
+    author_email: akshay@example.com
+    generated_timestamp: 1795413600
+  control_xacro:
+    command:
+      - position
+    state:
+      - position
+      - velocity
+  modified_urdf:
+    xacros:
+      - control_xacro

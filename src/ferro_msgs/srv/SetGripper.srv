@@ -1,0 +1,7 @@
+# command: "open" | "close" | "" (then position is used: 0 = closed ... 1 = open)
+string  command
+float64 position
+float64 duration              # s for the stroke (0 = default 1.0)
+---
+bool    success
+string  message

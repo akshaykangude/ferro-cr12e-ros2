@@ -1,0 +1,13 @@
+# FERRO full joint range for the real arm (no session window), angles in the corrected frame
+# (joint_offsets.yaml applied). Same ranges as ferro_description/config/joint_limits.yaml.
+# Speed is still capped for safety:
+#   planning_velocity = what MoveIt plans with (10 deg/s = 0.1745 rad/s)   <- raise slowly when confident
+#   velocity          = ros2_control clamp (3x)
+# Edit in Notepad, save, restart 4_session (no rebuild needed).
+joint_limits:
+  joint_1: {lower: -6.2832, upper: 6.2832, velocity: 0.5236, planning_velocity: 0.1745, effort: 433.0, damping: 2.0, friction: 1.5}
+  joint_2: {lower: -6.2832, upper: 6.2832, velocity: 0.5236, planning_velocity: 0.1745, effort: 433.0, damping: 2.0, friction: 1.5}
+  joint_3: {lower: -2.7925, upper: 2.7925, velocity: 0.5236, planning_velocity: 0.1745, effort: 433.0, damping: 2.0, friction: 1.5}
+  joint_4: {lower: -6.2832, upper: 6.2832, velocity: 0.5236, planning_velocity: 0.1745, effort: 70.0,  damping: 0.5, friction: 0.4}
+  joint_5: {lower: -6.2832, upper: 6.2832, velocity: 0.5236, planning_velocity: 0.1745, effort: 70.0,  damping: 0.5, friction: 0.4}
+  joint_6: {lower: -6.2832, upper: 6.2832, velocity: 0.5236, planning_velocity: 0.1745, effort: 70.0,  damping: 0.5, friction: 0.4}

@@ -1,0 +1,73 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 0.1
+      Plane Cell Count: 30
+      Color: 160; 160; 164
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Enabled: true
+      Description Topic:
+        Value: /robot_description
+      Visual Enabled: true
+      Collision Enabled: false
+    - Class: rviz_default_plugins/Axes
+      Name: TCP
+      Enabled: true
+      Reference Frame: tcp
+      Length: 0.12
+      Radius: 0.006
+    - Class: rviz_default_plugins/TF
+      Name: TF (link X/Y/Z axes)
+      Enabled: true
+      Marker Scale: 1.0
+      Show Names: false
+      Show Axes: true
+      Show Arrows: false
+      Frame Timeout: 15
+    - Class: rviz_default_plugins/MarkerArray
+      Name: JointAxes (rotation axis + direction)
+      Enabled: true
+      Topic:
+        Value: /ferro/joint_axes
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 5
+  Enabled: true
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+      Hide Inactive Objects: true
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+      Line color: 128; 128; 0
+    - Class: rviz_default_plugins/PublishPoint
+      Single click: true
+      Topic:
+        Value: /clicked_point
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Global Options:
+    Fixed Frame: world
+    Background Color: 52; 56; 63
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 2.7
+      Focal Point: {X: 0.0, Y: 0.0, Z: 0.65}
+      Pitch: 0.35
+      Yaw: 0.8
+Window Geometry:
+  Width: 1500
+  Height: 950
+  X: 0
+  Y: 0

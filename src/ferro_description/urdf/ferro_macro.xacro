@@ -1,0 +1,106 @@
+<?xml version="1.0"?>
+<!--
+  FERRO - Honpine CR-12E-C00 6-DOF cobot, arm macro.
+  Geometry: per-link meshes cut from the vendor STEP (real CAD parts, not primitives).
+  Kinematics: joint axes measured from the STEP, zero pose = arm straight up.
+  Mass/inertia: STEP volume integrals + Honpine catalogue module masses (36 kg total).
+
+  Frames (REP-103/ROS-Industrial style):
+    base_link   on the mounting face (C-view: 168 mm square, 4x M8 thru on 4-R25 / dia 170)
+    flange      on the tool flange face, z out of the flange (dia 66 h7, 6x M6 on dia 50)
+    tool0       = flange (end effectors attach here)
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="visual_format" default="dae"/>
+
+  <xacro:macro name="ferro_arm" params="prefix parent *origin collision:=mesh stop_margin:=0.0 limits_file:=''">
+
+    <xacro:property name="pkg" value="package://ferro_description"/>
+    <xacro:property name="kin"  value="${xacro.load_yaml('$(find ferro_description)/config/kinematics.yaml')['kinematics']}"/>
+    <xacro:property name="lim"  value="${xacro.load_yaml(limits_file if limits_file else '$(find ferro_description)/config/joint_limits.yaml')['joint_limits']}"/>
+    <xacro:property name="phys" value="${xacro.load_yaml('$(find ferro_description)/config/physical_parameters.yaml')['inertia']}"/>
+
+    <material name="${prefix}ferro_white"><color rgba="0.92 0.93 0.94 1.0"/></material>
+    <material name="${prefix}ferro_dark"><color rgba="0.20 0.22 0.25 1.0"/></material>
+
+    <!-- one link with CAD visual, convex-piece collision and computed inertia -->
+    <xacro:macro name="ferro_link" params="name color:=ferro_white">
+      <link name="${prefix}${name}">
+        <visual>
+          <!-- dae: CAD colours + smooth shading (RViz, Gazebo); stl: single colour (visual_format:=stl) -->
+          <geometry><mesh filename="${pkg}/meshes/visual/${name}.$(arg visual_format)"/></geometry>
+          <xacro:if value="${'$(arg visual_format)' == 'stl'}"><material name="${prefix}${color}"/></xacro:if>
+        </visual>
+        <collision>
+          <geometry><mesh filename="${pkg}/meshes/collision/${name}.stl"/></geometry>
+        </collision>
+        <xacro:property name="p" value="${phys[name]}"/>
+        <inertial>
+          <origin xyz="${p['com'][0]} ${p['com'][1]} ${p['com'][2]}" rpy="0 0 0"/>
+          <mass value="${p['mass']}"/>
+          <inertia ixx="${p['ixx']}" ixy="${p['ixy']}" ixz="${p['ixz']}"
+                   iyy="${p['iyy']}" iyz="${p['iyz']}" izz="${p['izz']}"/>
+        </inertial>
+      </link>
+    </xacro:macro>
+
+    <xacro:macro name="ferro_joint" params="name parent child">
+      <xacro:property name="k" value="${kin[name]}"/>
+      <xacro:property name="l" value="${lim[name]}"/>
+      <joint name="${prefix}${name}" type="revolute">
+        <parent link="${prefix}${parent}"/>
+        <child link="${prefix}${child}"/>
+        <origin xyz="${k['xyz'][0]} ${k['xyz'][1]} ${k['xyz'][2]}" rpy="0 0 0"/>
+        <axis xyz="${k['axis'][0]} ${k['axis'][1]} ${k['axis'][2]}"/>
+        <!-- stop_margin > 0 only for the model Gazebo simulates: its physical end stop sits just beyond the
+             software window (like a real arm's mechanical stop) - a joint resting ON a Gazebo limit sticks -->
+        <limit lower="${l['lower'] - stop_margin}" upper="${l['upper'] + stop_margin}" velocity="${l['velocity']}" effort="${l['effort']}"/>
+        <dynamics damping="${l['damping']}" friction="${l['friction']}"/>
+      </joint>
+    </xacro:macro>
+
+    <!-- mount -->
+    <joint name="${prefix}base_mount_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${prefix}base_link"/>
+      <xacro:insert_block name="origin"/>
+    </joint>
+
+    <xacro:ferro_link name="base_link"/>
+    <xacro:ferro_link name="shoulder_link"/>
+    <xacro:ferro_link name="upper_arm_link"/>
+    <xacro:ferro_link name="forearm_link"/>
+    <xacro:ferro_link name="wrist_1_link"/>
+    <xacro:ferro_link name="wrist_2_link"/>
+    <xacro:ferro_link name="wrist_3_link"/>
+
+    <xacro:ferro_joint name="joint_1" parent="base_link"      child="shoulder_link"/>
+    <xacro:ferro_joint name="joint_2" parent="shoulder_link"  child="upper_arm_link"/>
+    <xacro:ferro_joint name="joint_3" parent="upper_arm_link" child="forearm_link"/>
+    <xacro:ferro_joint name="joint_4" parent="forearm_link"   child="wrist_1_link"/>
+    <xacro:ferro_joint name="joint_5" parent="wrist_1_link"   child="wrist_2_link"/>
+    <xacro:ferro_joint name="joint_6" parent="wrist_2_link"   child="wrist_3_link"/>
+
+    <!-- tool flange: z points out of the flange face -->
+    <link name="${prefix}flange"/>
+    <joint name="${prefix}flange_joint" type="fixed">
+      <parent link="${prefix}wrist_3_link"/>
+      <child link="${prefix}flange"/>
+      <origin xyz="${kin['flange']['xyz'][0]} ${kin['flange']['xyz'][1]} ${kin['flange']['xyz'][2]}" rpy="${-pi/2} 0 0"/>
+    </joint>
+    <link name="${prefix}tool0"/>
+    <joint name="${prefix}tool0_joint" type="fixed">
+      <parent link="${prefix}flange"/>
+      <child link="${prefix}tool0"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <!-- REP-199 style helper frame on the base (x forward, z up) -->
+    <link name="${prefix}base"/>
+    <joint name="${prefix}base_link-base_fixed_joint" type="fixed">
+      <parent link="${prefix}base_link"/>
+      <child link="${prefix}base"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+</robot>

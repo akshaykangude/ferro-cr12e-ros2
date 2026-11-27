@@ -1,0 +1,9 @@
+build/
+install/
+log/
+run/logs/
+__pycache__/
+*.pyc
+*.txt
+!src/**/CMakeLists.txt
+.vscode/

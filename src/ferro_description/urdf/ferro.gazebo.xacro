@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!-- Gazebo Harmonic (gz-sim 8) settings for FERRO -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="ferro_gazebo" params="prefix controllers_file">
+    <gazebo>
+      <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>${controllers_file}</parameters>
+        <!-- position command -> velocity = gain * error * update_rate inside gz_ros2_control
+             (1.0 at 200 Hz = 200 1/s: stiff tracking, no chatter; >5 starts to chatter) -->
+        <position_proportional_gain>1.0</position_proportional_gain>
+      </plugin>
+    </gazebo>
+    <xacro:macro name="gz_link" params="name">
+      <gazebo reference="${prefix}${name}">
+        <self_collide>true</self_collide>   <!-- links hit each other (joint-connected pairs are skipped) -->
+      </gazebo>
+    </xacro:macro>
+    <xacro:gz_link name="base_link"/>
+    <xacro:gz_link name="shoulder_link"/>
+    <xacro:gz_link name="upper_arm_link"/>
+    <xacro:gz_link name="forearm_link"/>
+    <xacro:gz_link name="wrist_1_link"/>
+    <xacro:gz_link name="wrist_2_link"/>
+    <xacro:gz_link name="wrist_3_link"/>
+  </xacro:macro>
+</robot>

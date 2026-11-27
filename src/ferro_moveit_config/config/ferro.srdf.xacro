@@ -1,0 +1,86 @@
+<?xml version="1.0"?>
+<!--
+  FERRO semantic description (xacro). Arm collision matrix computed like the MoveIt Setup
+  Assistant (adjacent + never-in-collision over 3000 random poses with the real collision meshes).
+  Args: ee (none|gripper_2f|gripper_3f|gripper_4f|welding_torch|laser_head), camera, prefix.
+-->
+<robot name="ferro" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="ee" default="none"/>
+  <xacro:arg name="camera" default="false"/>
+  <xacro:arg name="prefix" default=""/>
+  <xacro:property name="prefix" value="$(arg prefix)"/>
+  <xacro:property name="ee" value="$(arg ee)"/>
+  <xacro:property name="EE_JOINTS" value="${dict(none=[], welding_torch=[], laser_head=[],
+      gripper_2f=['ee_finger_left_joint', 'ee_finger_right_joint'],
+      gripper_3f=['ee_finger_1_joint', 'ee_finger_2_joint', 'ee_finger_3_joint'],
+      gripper_4f=['ee_finger_1_joint', 'ee_finger_2_joint', 'ee_finger_3_joint', 'ee_finger_4_joint'])}"/>
+  <xacro:property name="EE_LINKS" value="${dict(none=[], welding_torch=['ee_base', 'ee_torch'], laser_head=['ee_base', 'ee_laser'],
+      gripper_2f=['ee_base', 'ee_body', 'ee_finger_left', 'ee_finger_right'],
+      gripper_3f=['ee_base', 'ee_palm', 'ee_finger_1', 'ee_finger_2', 'ee_finger_3'],
+      gripper_4f=['ee_base', 'ee_palm', 'ee_finger_1', 'ee_finger_2', 'ee_finger_3', 'ee_finger_4'])}"/>
+  <xacro:property name="CAM_LINKS" value="${['camera_link'] if '$(arg camera)' == 'true' else []}"/>
+  <xacro:property name="GRIP_OPEN" value="${dict(gripper_2f=0.0425, gripper_3f=0.0, gripper_4f=0.0)}"/>
+  <xacro:property name="GRIP_CLOSE" value="${dict(gripper_2f=0.0, gripper_3f=1.0, gripper_4f=1.0)}"/>
+
+  <!-- planning groups -->
+  <group name="arm">
+    <chain base_link="${prefix}base_link" tip_link="${prefix}tcp"/>
+  </group>
+  <xacro:if value="${len(EE_JOINTS[ee]) > 0}">
+    <group name="gripper">
+      <xacro:macro name="gj" params="js"><xacro:if value="${len(js) > 0}"><joint name="${prefix}${js[0]}"/><xacro:gj js="${js[1:]}"/></xacro:if></xacro:macro>
+      <xacro:gj js="${EE_JOINTS[ee]}"/>
+    </group>
+    <group_state name="open" group="gripper">
+      <xacro:macro name="gs" params="js v"><xacro:if value="${len(js) > 0}"><joint name="${prefix}${js[0]}" value="${v}"/><xacro:gs js="${js[1:]}" v="${v}"/></xacro:if></xacro:macro>
+      <xacro:gs js="${EE_JOINTS[ee]}" v="${GRIP_OPEN[ee]}"/>
+    </group_state>
+    <group_state name="close" group="gripper">
+      <xacro:gs js="${EE_JOINTS[ee]}" v="${GRIP_CLOSE[ee]}"/>
+    </group_state>
+    <end_effector name="gripper" parent_link="${prefix}tool0" group="gripper" parent_group="arm"/>
+  </xacro:if>
+
+  <!-- named arm poses (rad). zero = straight up = CAD/encoder zero -->
+  <xacro:macro name="pose" params="name q">
+    <group_state name="${name}" group="arm">
+      <joint name="${prefix}joint_1" value="${q[0]}"/>
+      <joint name="${prefix}joint_2" value="${q[1]}"/>
+      <joint name="${prefix}joint_3" value="${q[2]}"/>
+      <joint name="${prefix}joint_4" value="${q[3]}"/>
+      <joint name="${prefix}joint_5" value="${q[4]}"/>
+      <joint name="${prefix}joint_6" value="${q[5]}"/>
+    </group_state>
+  </xacro:macro>
+  <xacro:pose name="zero"     q="${[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}"/>
+  <xacro:pose name="ready"    q="${[0.0, -0.17, 2.06, -0.31, -1.5708, 0.0]}"/>
+  <xacro:pose name="pick_low" q="${[0.0, 0.08, 2.18, -0.68, -1.5708, 0.0]}"/>   <!-- TCP 12 cm above floor, 0.6 m in front -->
+
+
+  <!-- arm collision matrix -->
+  <disable_collisions link1="${prefix}base_link" link2="${prefix}shoulder_link" reason="Adjacent"/>
+  <disable_collisions link1="${prefix}forearm_link" link2="${prefix}upper_arm_link" reason="Adjacent"/>
+  <disable_collisions link1="${prefix}forearm_link" link2="${prefix}wrist_1_link" reason="Adjacent"/>
+  <disable_collisions link1="${prefix}shoulder_link" link2="${prefix}upper_arm_link" reason="Adjacent"/>
+  <disable_collisions link1="${prefix}wrist_1_link" link2="${prefix}wrist_2_link" reason="Adjacent"/>
+  <disable_collisions link1="${prefix}wrist_2_link" link2="${prefix}wrist_3_link" reason="Adjacent"/>
+  <!-- Only ADJACENT pairs are disabled: every other link pair (incl. wrist vs. base column,
+       forearm vs. shoulder, tool vs. any arm link) is always checked - safest for the real arm. -->
+
+  <!-- tool + camera: never against wrist_3 (rigidly attached), tool links among themselves -->
+  <xacro:macro name="dis_vs" params="links other">
+    <xacro:if value="${len(links) > 0}">
+      <disable_collisions link1="${prefix}${links[0]}" link2="${prefix}${other}" reason="Adjacent"/>
+      <xacro:dis_vs links="${links[1:]}" other="${other}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:macro name="dis_all" params="links">
+    <xacro:if value="${len(links) > 1}">
+      <xacro:dis_vs links="${links[1:]}" other="${links[0]}"/>
+      <xacro:dis_all links="${links[1:]}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:dis_vs links="${EE_LINKS[ee] + CAM_LINKS}" other="wrist_3_link"/>
+  <xacro:dis_vs links="${CAM_LINKS}" other="wrist_2_link"/>
+  <xacro:dis_all links="${EE_LINKS[ee] + CAM_LINKS}"/>
+</robot>

@@ -1,0 +1,54 @@
+# FERRO real-arm driver (ferro_driver/can_bridge) - tested CAN layout:
+#   CAN1 (channel 0): nodes 1,2,3 -> joint_1..3      CAN2 (channel 1): nodes 4,5,6 -> joint_4..6
+# Any other wiring works: just change channel/node per joint (e.g. all six on channel 0).
+ferro_driver:
+  ros__parameters:
+    transport: canalyst            # canalyst | sim   (launch arg transport:= overrides)
+    bitrate_can1: 1000000
+    bitrate_can2: 1000000
+    speed_unit: "0.1rpm"           # 6081/6083 unit, verified on the bench (motor side, 0.1 rpm)
+    publish_rate: 100.0            # /ferro_hw/joint_states Hz
+    command_topic: /ferro_hw/joint_commands
+    state_topic: /ferro_hw/joint_states
+
+    # safety -> any trip = quick stop + disable ALL joints
+    following_error_limit: 0.35    # rad between controller command and actual position
+    overspeed_factor: 1.3          # x max_velocity
+    command_jump_limit: 0.08       # rad, rejects stale/large command steps
+    limit_margin: 0.02             # rad beyond soft limits before trip
+    edge_margin: 0.001             # rad, commands held this far inside the window edge
+    # JOINT WINDOW: the master table is ferro_description/config/joint_limits.yaml (URDF, MoveIt,
+    # ros2_control and this driver all read it). lower/upper below can only make it narrower.
+    limits_file: ""                # "" = ferro_description/config/joint_limits.yaml
+    offsets_file: ""               # per-joint angle offsets [deg]; "" = ~/.ros/ferro_joint_offsets.yaml if present
+    drive_soft_limits: true        # also write the window into each drive (0x607D) on enable
+    comm_loss_cycles: 4            # missed SDO cycles before trip
+
+    # streaming: Profile Position used as a velocity loop (feed-forward + position correction)
+    position_gain: 4.0             # 1/s, corrects the remaining position error
+    velocity_gain: 1.05            # profile velocity = |v_wanted| * gain
+    lookahead: 0.02                # s (+ one measured CAN cycle) target lead
+    settle_band: 0.01              # rad, final approach uses the exact command as target
+    min_profile_velocity_fraction: 0.05
+
+    controllers_to_restart: [arm_controller]   # restarted on enable -> holds current pose
+    controller_manager: /controller_manager
+
+    calibration_file: ~/.ros/ferro_calibration.yaml
+    calibration_pose: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # pose (rad) the arm stands in when calibrate_zero is called
+    require_calibration: true      # forced false for transport:=sim
+
+    current_scale: 0.1             # 0x6078 raw (0.1 % rated) -> % rated
+    current_unit: "% rated"
+    temperature_index: 0           # vendor temperature object (0 = not read)
+
+    joints: [joint_1, joint_2, joint_3, joint_4, joint_5, joint_6]
+    # ratio: gear ratio (HTS-xx-101 -> 101, motor 1 verified P0.09).  direction: +1/-1 so that
+    # positive joint angle matches the URDF (check each axis with a small jog after calibration).
+    # rated_torque: N*m at the joint for 100 % (HTS-32: 281, HTS-17: 51).  velocities rad/s.
+    joint_1: {channel: 0, node: 1, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 2.0944, max_acceleration: 6.0, rated_torque: 281.0}
+    joint_2: {channel: 0, node: 2, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 2.0944, max_acceleration: 6.0, rated_torque: 281.0}
+    joint_3: {channel: 0, node: 3, ratio: 101.0, direction: 1, lower: -2.7925, upper: 2.7925, max_velocity: 2.0944, max_acceleration: 6.0, rated_torque: 281.0}
+    joint_4: {channel: 1, node: 4, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 3.1416, max_acceleration: 10.0, rated_torque: 51.0}
+    joint_5: {channel: 1, node: 5, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 3.1416, max_acceleration: 10.0, rated_torque: 51.0}
+    joint_6: {channel: 1, node: 6, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 3.1416, max_acceleration: 10.0, rated_torque: 51.0}

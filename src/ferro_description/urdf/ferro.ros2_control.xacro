@@ -1,0 +1,86 @@
+<?xml version="1.0"?>
+<!--
+  ros2_control for FERRO. One description, four back-ends, same controllers on top:
+    mode=gz     Gazebo Harmonic        gz_ros2_control/GazeboSimSystem
+    mode=mock   no simulator (fast)    mock_components/GenericSystem
+    mode=real   real arm               topic_based_ros2_control/TopicBasedSystem
+                                       <-> ferro_driver can_bridge (CANalyst-II, CANopen CiA-402)
+    mode=isaac  NVIDIA Isaac Sim       topic_based_ros2_control/TopicBasedSystem
+                                       <-> Isaac "ROS2 Joint State / Articulation Controller" graph
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="ferro_hardware_plugin" params="mode cmd_topic state_topic">
+    <hardware>
+      <xacro:if value="${mode == 'gz'}">
+        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+      </xacro:if>
+      <xacro:if value="${mode == 'mock'}">
+        <plugin>mock_components/GenericSystem</plugin>
+        <param name="calculate_dynamics">true</param>
+      </xacro:if>
+      <xacro:if value="${mode in ['real', 'isaac']}">
+        <plugin>topic_based_ros2_control/TopicBasedSystem</plugin>
+        <param name="joint_commands_topic">${cmd_topic}</param>
+        <param name="joint_states_topic">${state_topic}</param>
+        <param name="trigger_joint_command_threshold">0.00001</param>
+        <param name="sum_wrapped_joint_states">false</param>
+      </xacro:if>
+    </hardware>
+  </xacro:macro>
+
+  <xacro:macro name="ferro_ros2_control_joint" params="name initial lower upper">
+    <joint name="${name}">
+      <command_interface name="position">
+        <param name="min">${lower}</param>
+        <param name="max">${upper}</param>
+      </command_interface>
+      <state_interface name="position"><param name="initial_value">${initial}</param></state_interface>
+      <state_interface name="velocity"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="effort"><param name="initial_value">0.0</param></state_interface>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="ferro_ros2_control" params="prefix mode initial_positions_file limits_file:=''">
+    <!-- a session window file (ferro_session capture) also carries the captured pose as start values,
+         so ros2_control never starts from 0 outside that window -->
+    <xacro:property name="init" value="${xacro.load_yaml(limits_file) if limits_file and 'joint_1' in xacro.load_yaml(limits_file) else xacro.load_yaml(initial_positions_file)}"/>
+    <xacro:property name="lim"  value="${xacro.load_yaml(limits_file if limits_file else '$(find ferro_description)/config/joint_limits.yaml')['joint_limits']}"/>
+    <xacro:property name="cmd_topic"   value="${'/isaac_joint_commands' if mode == 'isaac' else '/ferro_hw/joint_commands'}"/>
+    <xacro:property name="state_topic" value="${'/isaac_joint_states'   if mode == 'isaac' else '/ferro_hw/joint_states'}"/>
+
+    <ros2_control name="${prefix}ferro_arm" type="system">
+      <xacro:ferro_hardware_plugin mode="${mode}" cmd_topic="${cmd_topic}" state_topic="${state_topic}"/>
+      <xacro:ferro_ros2_control_joint name="${prefix}joint_1" initial="${init['joint_1']}" lower="${lim['joint_1']['lower']}" upper="${lim['joint_1']['upper']}"/>
+      <xacro:ferro_ros2_control_joint name="${prefix}joint_2" initial="${init['joint_2']}" lower="${lim['joint_2']['lower']}" upper="${lim['joint_2']['upper']}"/>
+      <xacro:ferro_ros2_control_joint name="${prefix}joint_3" initial="${init['joint_3']}" lower="${lim['joint_3']['lower']}" upper="${lim['joint_3']['upper']}"/>
+      <xacro:ferro_ros2_control_joint name="${prefix}joint_4" initial="${init['joint_4']}" lower="${lim['joint_4']['lower']}" upper="${lim['joint_4']['upper']}"/>
+      <xacro:ferro_ros2_control_joint name="${prefix}joint_5" initial="${init['joint_5']}" lower="${lim['joint_5']['lower']}" upper="${lim['joint_5']['upper']}"/>
+      <xacro:ferro_ros2_control_joint name="${prefix}joint_6" initial="${init['joint_6']}" lower="${lim['joint_6']['lower']}" upper="${lim['joint_6']['upper']}"/>
+    </ros2_control>
+  </xacro:macro>
+
+  <!-- end-effector joints get their own system: simulated in gz, mock elsewhere until a real
+       gripper driver exists (then switch this block to its hardware plugin) -->
+  <xacro:macro name="ferro_ee_ros2_control" params="prefix mode joints lower upper">
+    <ros2_control name="${prefix}ferro_ee" type="system">
+      <xacro:if value="${mode == 'gz'}">
+        <xacro:ferro_hardware_plugin mode="gz" cmd_topic="" state_topic=""/>
+      </xacro:if>
+      <xacro:if value="${mode == 'isaac'}">
+        <xacro:ferro_hardware_plugin mode="isaac" cmd_topic="/isaac_joint_commands" state_topic="/isaac_joint_states"/>
+      </xacro:if>
+      <xacro:if value="${mode in ['mock', 'real']}">
+        <xacro:ferro_hardware_plugin mode="mock" cmd_topic="" state_topic=""/>
+      </xacro:if>
+      <xacro:for_each_joint joints="${joints}" lower="${lower}" upper="${upper}"/>
+    </ros2_control>
+  </xacro:macro>
+
+  <xacro:macro name="for_each_joint" params="joints lower upper">
+    <xacro:if value="${len(joints) > 0}">
+      <xacro:ferro_ros2_control_joint name="${joints[0]}" initial="0.0" lower="${lower}" upper="${upper}"/>
+      <xacro:for_each_joint joints="${joints[1:]}" lower="${lower}" upper="${upper}"/>
+    </xacro:if>
+  </xacro:macro>
+</robot>

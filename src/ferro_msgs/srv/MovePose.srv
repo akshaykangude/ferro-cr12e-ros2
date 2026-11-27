@@ -1,0 +1,10 @@
+# Cartesian move of the TCP.
+geometry_msgs/PoseStamped target   # header.frame_id: "" = base frame, or any TF frame (e.g. "tcp" for tool-relative)
+float64 speed                      # 0..1 scaling (0 = default 0.2)
+bool    linear                     # true = straight line (Pilz LIN), false = free path
+bool    relative                   # target is an offset: position added, orientation multiplied (in target frame)
+string  planner                    # optional override: "ompl" | "ptp" | "lin"
+---
+bool    success
+string  message
+float64 duration

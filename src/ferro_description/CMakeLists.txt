@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(ferro_description)
+find_package(ament_cmake REQUIRED)
+install(DIRECTORY config launch meshes rviz urdf DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/export_urdf.py scripts/joint_axes.py DESTINATION lib/${PROJECT_NAME})
+ament_package()

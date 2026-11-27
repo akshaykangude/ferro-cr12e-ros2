@@ -1,0 +1,9 @@
+*.bat text eol=crlf
+*.sh  text eol=lf
+*.py  text eol=lf
+*.png binary
+*.pdf binary
+*.docx binary
+*.dae binary
+*.stl binary
+*.stp binary

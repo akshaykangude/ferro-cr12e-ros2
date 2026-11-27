@@ -1,0 +1,171 @@
+<?xml version="1.0"?>
+<!--
+  FERRO end-effector library. Every tool mounts on tool0 (flange face, z out) and defines
+  ${prefix}tcp = the point MoveIt plans for. Add your own tool by copying one macro:
+  give it links/inertials, a "tcp" frame and (optionally) joints listed in ferro.urdf.xacro EE_JOINTS.
+
+  type:            joints (ros2_control, controller "gripper_controller")     tcp
+  none             -                                                            = tool0
+  gripper_2f       ee_finger_left_joint, ee_finger_right_joint (prismatic 0..0.0425 m)  z 0.155
+  gripper_3f       ee_finger_1..3_joint (revolute 0..1.2 rad, 120 deg apart)    z 0.185
+  gripper_4f       ee_finger_1..4_joint (revolute 0..1.2 rad,  90 deg apart)    z 0.185
+  welding_torch    -  (22 deg swan-neck, 15 mm stick-out)                      nozzle tip, z along wire
+  laser_head       -  (focal point 15 mm below nozzle)                          z 0.215
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <material name="ee_black"><color rgba="0.10 0.10 0.11 1.0"/></material>
+  <material name="ee_alu"><color rgba="0.70 0.72 0.75 1.0"/></material>
+  <material name="ee_copper"><color rgba="0.80 0.50 0.25 1.0"/></material>
+  <material name="ee_orange"><color rgba="0.95 0.45 0.10 1.0"/></material>
+
+  <!-- ===== inertial helpers ===== -->
+  <xacro:macro name="box_inertial" params="m x y z *origin">
+    <inertial>
+      <xacro:insert_block name="origin"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(y*y+z*z)/12}" ixy="0" ixz="0" iyy="${m*(x*x+z*z)/12}" iyz="0" izz="${m*(x*x+y*y)/12}"/>
+    </inertial>
+  </xacro:macro>
+  <xacro:macro name="cyl_inertial" params="m r l *origin">
+    <inertial>
+      <xacro:insert_block name="origin"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(3*r*r+l*l)/12}" ixy="0" ixz="0" iyy="${m*(3*r*r+l*l)/12}" iyz="0" izz="${m*r*r/2}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="ee_tcp" params="prefix parent xyz rpy:='0 0 0'">
+    <link name="${prefix}tcp"/>
+    <joint name="${prefix}tcp_joint" type="fixed">
+      <parent link="${parent}"/><child link="${prefix}tcp"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ISO 9409-1-50-4-M6 style adapter plate shared by all tools -->
+  <xacro:macro name="ee_adapter" params="prefix parent">
+    <link name="${prefix}ee_base">
+      <visual><origin xyz="0 0 0.006"/><geometry><cylinder radius="0.0325" length="0.012"/></geometry><material name="ee_alu"/></visual>
+      <collision><origin xyz="0 0 0.006"/><geometry><cylinder radius="0.0325" length="0.012"/></geometry></collision>
+      <xacro:cyl_inertial m="0.08" r="0.0325" l="0.012"><origin xyz="0 0 0.006"/></xacro:cyl_inertial>
+    </link>
+    <joint name="${prefix}ee_mount_joint" type="fixed">
+      <parent link="${parent}"/><child link="${prefix}ee_base"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ===== none ===== -->
+  <xacro:macro name="ee_none" params="prefix parent">
+    <xacro:ee_tcp prefix="${prefix}" parent="${parent}" xyz="0 0 0"/>
+  </xacro:macro>
+
+  <!-- ===== 2-finger parallel gripper (85 mm stroke class) ===== -->
+  <xacro:macro name="ee_gripper_2f" params="prefix parent">
+    <xacro:ee_adapter prefix="${prefix}" parent="${parent}"/>
+    <link name="${prefix}ee_body">
+      <visual><origin xyz="0 0 0.05"/><geometry><box size="0.075 0.13 0.076"/></geometry><material name="ee_black"/></visual>
+      <collision><origin xyz="0 0 0.05"/><geometry><box size="0.075 0.13 0.076"/></geometry></collision>
+      <xacro:box_inertial m="0.75" x="0.075" y="0.13" z="0.076"><origin xyz="0 0 0.05"/></xacro:box_inertial>
+    </link>
+    <joint name="${prefix}ee_body_joint" type="fixed">
+      <parent link="${prefix}ee_base"/><child link="${prefix}ee_body"/><origin xyz="0 0 0.012"/>
+    </joint>
+    <xacro:macro name="finger2" params="side sign">
+      <link name="${prefix}ee_finger_${side}">
+        <visual><origin xyz="0 ${sign*0.009} 0.03"/><geometry><box size="0.022 0.018 0.06"/></geometry><material name="ee_alu"/></visual>
+        <collision><origin xyz="0 ${sign*0.009} 0.03"/><geometry><box size="0.022 0.018 0.06"/></geometry></collision>
+        <xacro:box_inertial m="0.06" x="0.022" y="0.018" z="0.06"><origin xyz="0 ${sign*0.009} 0.03"/></xacro:box_inertial>
+      </link>
+      <joint name="${prefix}ee_finger_${side}_joint" type="prismatic">
+        <parent link="${prefix}ee_body"/><child link="${prefix}ee_finger_${side}"/>
+        <origin xyz="0 0 0.088"/><axis xyz="0 ${sign} 0"/>
+        <limit lower="-0.001" upper="0.0425" effort="140" velocity="0.15"/>
+        <dynamics damping="5.0" friction="1.0"/>
+      </joint>
+    </xacro:macro>
+    <xacro:finger2 side="left"  sign="1"/>
+    <xacro:finger2 side="right" sign="-1"/>
+    <xacro:ee_tcp prefix="${prefix}" parent="${prefix}ee_base" xyz="0 0 0.155"/>
+  </xacro:macro>
+
+  <!-- ===== n-finger adaptive gripper (3 or 4 fingers) ===== -->
+  <xacro:macro name="ee_gripper_nf" params="prefix parent n">
+    <xacro:ee_adapter prefix="${prefix}" parent="${parent}"/>
+    <link name="${prefix}ee_palm">
+      <visual><origin xyz="0 0 0.045"/><geometry><cylinder radius="0.06" length="0.09"/></geometry><material name="ee_black"/></visual>
+      <collision><origin xyz="0 0 0.045"/><geometry><cylinder radius="0.06" length="0.09"/></geometry></collision>
+      <xacro:cyl_inertial m="${0.9 + 0.1*n}" r="0.06" l="0.09"><origin xyz="0 0 0.045"/></xacro:cyl_inertial>
+    </link>
+    <joint name="${prefix}ee_palm_joint" type="fixed">
+      <parent link="${prefix}ee_base"/><child link="${prefix}ee_palm"/><origin xyz="0 0 0.012"/>
+    </joint>
+    <xacro:macro name="fingerN" params="i">
+      <xacro:property name="a" value="${2*pi*(i-1)/n}"/>
+      <link name="${prefix}ee_finger_${i}">
+        <visual><origin xyz="0 0 0.045"/><geometry><box size="0.022 0.022 0.09"/></geometry><material name="ee_alu"/></visual>
+        <visual><origin xyz="-0.008 0 0.088"/><geometry><box size="0.012 0.024 0.012"/></geometry><material name="ee_orange"/></visual>
+        <collision><origin xyz="0 0 0.045"/><geometry><box size="0.022 0.022 0.09"/></geometry></collision>
+        <xacro:box_inertial m="0.08" x="0.022" y="0.022" z="0.09"><origin xyz="0 0 0.045"/></xacro:box_inertial>
+      </link>
+      <joint name="${prefix}ee_finger_${i}_joint" type="revolute">
+        <parent link="${prefix}ee_palm"/><child link="${prefix}ee_finger_${i}"/>
+        <origin xyz="${0.045*cos(a)} ${0.045*sin(a)} 0.09" rpy="0 0 ${a}"/>
+        <axis xyz="0 -1 0"/>
+        <limit lower="-0.02" upper="1.2" effort="15" velocity="2.0"/>
+        <dynamics damping="0.2" friction="0.05"/>
+      </joint>
+    </xacro:macro>
+    <xacro:fingerN i="1"/>
+    <xacro:fingerN i="2"/>
+    <xacro:fingerN i="3"/>
+    <xacro:if value="${n == 4}"><xacro:fingerN i="4"/></xacro:if>
+    <xacro:ee_tcp prefix="${prefix}" parent="${prefix}ee_base" xyz="0 0 0.185"/>
+  </xacro:macro>
+
+  <!-- ===== MIG/MAG welding torch, 22 deg swan neck ===== -->
+  <xacro:macro name="ee_welding_torch" params="prefix parent">
+    <xacro:property name="bend" value="${22*pi/180}"/>
+    <xacro:ee_adapter prefix="${prefix}" parent="${parent}"/>
+    <link name="${prefix}ee_torch">
+      <visual><origin xyz="0 0 0.03"/><geometry><box size="0.07 0.05 0.04"/></geometry><material name="ee_black"/></visual>
+      <visual><origin xyz="0 0 0.15"/><geometry><cylinder radius="0.019" length="0.2"/></geometry><material name="ee_black"/></visual>
+      <visual><origin xyz="${0.06*sin(bend)} 0 ${0.25+0.06*cos(bend)}" rpy="0 ${bend} 0"/><geometry><cylinder radius="0.012" length="0.12"/></geometry><material name="ee_copper"/></visual>
+      <collision><origin xyz="0 0 0.14"/><geometry><cylinder radius="0.025" length="0.22"/></geometry></collision>
+      <collision><origin xyz="${0.06*sin(bend)} 0 ${0.25+0.06*cos(bend)}" rpy="0 ${bend} 0"/><geometry><cylinder radius="0.014" length="0.12"/></geometry></collision>
+      <xacro:cyl_inertial m="1.2" r="0.025" l="0.3"><origin xyz="0.005 0 0.16"/></xacro:cyl_inertial>
+    </link>
+    <joint name="${prefix}ee_torch_joint" type="fixed">
+      <parent link="${prefix}ee_base"/><child link="${prefix}ee_torch"/><origin xyz="0 0 0.012"/>
+    </joint>
+    <xacro:ee_tcp prefix="${prefix}" parent="${prefix}ee_torch"
+                  xyz="${0.135*sin(bend)} 0 ${0.25+0.135*cos(bend)}" rpy="0 ${bend} 0"/>
+  </xacro:macro>
+
+  <!-- ===== laser head (cutting / welding / marking) ===== -->
+  <xacro:macro name="ee_laser_head" params="prefix parent">
+    <xacro:ee_adapter prefix="${prefix}" parent="${parent}"/>
+    <link name="${prefix}ee_laser">
+      <visual><origin xyz="0 0 0.08"/><geometry><box size="0.07 0.07 0.15"/></geometry><material name="ee_black"/></visual>
+      <visual><origin xyz="0 0 0.175"/><geometry><cylinder radius="0.013" length="0.04"/></geometry><material name="ee_copper"/></visual>
+      <visual><origin xyz="0.04 0 0.11"/><geometry><box size="0.012 0.03 0.05"/></geometry><material name="ee_orange"/></visual>
+      <collision><origin xyz="0 0 0.1"/><geometry><box size="0.075 0.075 0.19"/></geometry></collision>
+      <xacro:box_inertial m="2.0" x="0.07" y="0.07" z="0.17"><origin xyz="0 0 0.09"/></xacro:box_inertial>
+    </link>
+    <joint name="${prefix}ee_laser_joint" type="fixed">
+      <parent link="${prefix}ee_base"/><child link="${prefix}ee_laser"/><origin xyz="0 0 0.012"/>
+    </joint>
+    <xacro:ee_tcp prefix="${prefix}" parent="${prefix}ee_laser" xyz="0 0 0.21"/>
+  </xacro:macro>
+
+  <!-- ===== dispatcher ===== -->
+  <xacro:macro name="ferro_end_effector" params="prefix type parent">
+    <xacro:if value="${type == 'none'}"><xacro:ee_none prefix="${prefix}" parent="${parent}"/></xacro:if>
+    <xacro:if value="${type == 'gripper_2f'}"><xacro:ee_gripper_2f prefix="${prefix}" parent="${parent}"/></xacro:if>
+    <xacro:if value="${type == 'gripper_3f'}"><xacro:ee_gripper_nf prefix="${prefix}" parent="${parent}" n="3"/></xacro:if>
+    <xacro:if value="${type == 'gripper_4f'}"><xacro:ee_gripper_nf prefix="${prefix}" parent="${parent}" n="4"/></xacro:if>
+    <xacro:if value="${type == 'welding_torch'}"><xacro:ee_welding_torch prefix="${prefix}" parent="${parent}"/></xacro:if>
+    <xacro:if value="${type == 'laser_head'}"><xacro:ee_laser_head prefix="${prefix}" parent="${parent}"/></xacro:if>
+  </xacro:macro>
+</robot>

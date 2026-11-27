@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!-- MoveIt Setup Assistant style wrapper: the FERRO description (no own ros2_control) + mock hardware -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="ferro">
+    <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
+    <xacro:arg name="ee" default="gripper_2f" />
+    <xacro:arg name="ros2_control_mode" default="none" />
+
+    <!-- Import ferro urdf file -->
+    <xacro:include filename="$(find ferro_description)/urdf/ferro.urdf.xacro" />
+
+    <!-- Import control_xacro -->
+    <xacro:include filename="ferro.ros2_control.xacro" />
+
+    <xacro:ferro_msa_ros2_control name="FakeSystem" initial_positions_file="$(arg initial_positions_file)"/>
+</robot>

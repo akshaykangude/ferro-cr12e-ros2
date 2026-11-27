@@ -1,0 +1,11 @@
+# gripper controller for ee:=gripper_2f (FollowJointTrajectory, used by MoveIt "gripper" group)
+gripper_controller:
+  ros__parameters:
+    type: joint_trajectory_controller/JointTrajectoryController
+    joints: [ee_finger_left_joint, ee_finger_right_joint]
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    allow_partial_joints_goal: true
+    constraints:
+      stopped_velocity_tolerance: 0.05
+      goal_time: 2.0

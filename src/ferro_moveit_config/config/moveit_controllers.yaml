@@ -1,0 +1,11 @@
+# Default MoveIt controller list (arm). moveit.launch.py extends it with gripper_controller
+# automatically when a gripper is fitted (ee:=gripper_2f/3f/4f).
+moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControllerManager
+moveit_simple_controller_manager:
+  controller_names:
+    - arm_controller
+  arm_controller:
+    type: FollowJointTrajectory
+    action_ns: follow_joint_trajectory
+    default: true
+    joints: [joint_1, joint_2, joint_3, joint_4, joint_5, joint_6]

@@ -1,0 +1,66 @@
+<?xml version="1.0" ?>
+<!-- FERRO (Honpine CR-12E-C00) + 2-finger gripper. Edit with the MoveIt Setup Assistant
+     (ferro_moveit_msa) or by hand. Arm groups, poses and collision matrix as in ferro_moveit_config. -->
+<robot name="ferro">
+  <!-- planning groups -->
+  <group name="arm">
+    <chain base_link="base_link" tip_link="tcp"/>
+  </group>
+  <group name="gripper">
+    <joint name="ee_finger_left_joint"/>
+    <joint name="ee_finger_right_joint"/>
+  </group>
+  <group_state group="gripper" name="open">
+    <joint name="ee_finger_left_joint" value="0.0425"/>
+    <joint name="ee_finger_right_joint" value="0.0425"/>
+  </group_state>
+  <group_state group="gripper" name="close">
+    <joint name="ee_finger_left_joint" value="0.0"/>
+    <joint name="ee_finger_right_joint" value="0.0"/>
+  </group_state>
+  <end_effector group="gripper" name="gripper" parent_group="arm" parent_link="tool0"/>
+  <group_state group="arm" name="zero">
+    <joint name="joint_1" value="0.0"/>
+    <joint name="joint_2" value="0.0"/>
+    <joint name="joint_3" value="0.0"/>
+    <joint name="joint_4" value="0.0"/>
+    <joint name="joint_5" value="0.0"/>
+    <joint name="joint_6" value="0.0"/>
+  </group_state>
+  <group_state group="arm" name="ready">
+    <joint name="joint_1" value="0.0"/>
+    <joint name="joint_2" value="-0.17"/>
+    <joint name="joint_3" value="2.06"/>
+    <joint name="joint_4" value="-0.31"/>
+    <joint name="joint_5" value="-1.5708"/>
+    <joint name="joint_6" value="0.0"/>
+  </group_state>
+  <group_state group="arm" name="pick_low">
+    <joint name="joint_1" value="0.0"/>
+    <joint name="joint_2" value="0.08"/>
+    <joint name="joint_3" value="2.18"/>
+    <joint name="joint_4" value="-0.68"/>
+    <joint name="joint_5" value="-1.5708"/>
+    <joint name="joint_6" value="0.0"/>
+  </group_state>
+  <!-- TCP 12 cm above floor, 0.6 m in front -->
+  <!-- arm collision matrix -->
+  <disable_collisions link1="base_link" link2="shoulder_link" reason="Adjacent"/>
+  <disable_collisions link1="forearm_link" link2="upper_arm_link" reason="Adjacent"/>
+  <disable_collisions link1="forearm_link" link2="wrist_1_link" reason="Adjacent"/>
+  <disable_collisions link1="shoulder_link" link2="upper_arm_link" reason="Adjacent"/>
+  <disable_collisions link1="wrist_1_link" link2="wrist_2_link" reason="Adjacent"/>
+  <disable_collisions link1="wrist_2_link" link2="wrist_3_link" reason="Adjacent"/>
+  <!-- Only ADJACENT pairs are disabled: every other link pair (incl. wrist vs. base column,
+       forearm vs. shoulder, tool vs. any arm link) is always checked - safest for the real arm. -->
+  <disable_collisions link1="ee_base" link2="wrist_3_link" reason="Adjacent"/>
+  <disable_collisions link1="ee_body" link2="wrist_3_link" reason="Adjacent"/>
+  <disable_collisions link1="ee_finger_left" link2="wrist_3_link" reason="Adjacent"/>
+  <disable_collisions link1="ee_finger_right" link2="wrist_3_link" reason="Adjacent"/>
+  <disable_collisions link1="ee_body" link2="ee_base" reason="Adjacent"/>
+  <disable_collisions link1="ee_finger_left" link2="ee_base" reason="Adjacent"/>
+  <disable_collisions link1="ee_finger_right" link2="ee_base" reason="Adjacent"/>
+  <disable_collisions link1="ee_finger_left" link2="ee_body" reason="Adjacent"/>
+  <disable_collisions link1="ee_finger_right" link2="ee_body" reason="Adjacent"/>
+  <disable_collisions link1="ee_finger_right" link2="ee_finger_left" reason="Adjacent"/>
+</robot>

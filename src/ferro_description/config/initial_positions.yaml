@@ -1,0 +1,8 @@
+# Start pose for mock / Gazebo (rad). Zero = arm straight up. This "ready" pose keeps the
+# arm folded and stable under gravity in simulation.
+joint_1: 0.0
+joint_2: 0.0
+joint_3: 0.0
+joint_4: 0.0
+joint_5: 0.0
+joint_6: 0.0

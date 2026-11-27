@@ -1,0 +1,8 @@
+# Move to a named SRDF pose (arm: zero, ready, pick_low; gripper: open, close).
+string  name
+string  group                 # "" = arm
+float64 speed
+---
+bool    success
+string  message
+float64 duration

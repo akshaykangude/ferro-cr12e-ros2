@@ -1,0 +1,8 @@
+# Start pose "now" for mock / Gazebo (rad): the bent pose of the "RViz NOW" figure (J3 -90 deg, J5 +90 deg).
+#   ros2 launch ferro_bringup mock.launch.py initial_positions_file:=$(ros2 pkg prefix ferro_description)/share/ferro_description/config/initial_positions_now.yaml
+joint_1: 0.0
+joint_2: 0.0
+joint_3: -1.5707963
+joint_4: 0.0
+joint_5: 1.5707963
+joint_6: 0.0

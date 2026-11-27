@@ -1,0 +1,89 @@
+# FERRO (Honpine CR-12E-C00) mass properties - generated from the vendor STEP (278 solids,
+# exact volume inertia per solid) + Honpine catalogue module masses (HTS-32 6.85 kg x3,
+# HTS-17 2.00 kg x3, 75% housing / 25% output side). Total = 36.0 kg (official weight).
+# Frames: link frames, zero pose = arm straight up. Units: kg, m, kg*m^2.
+inertia:
+  base_link:
+    mass: 3.171
+    com:
+    - 0.0
+    - -0.00116
+    - 0.10022
+    ixx: 0.0230468
+    ixy: 3.82748e-06
+    ixz: -1.31203e-10
+    iyy: 0.0227715
+    iyz: -0.000266036
+    izz: 0.0105557
+  shoulder_link:
+    mass: 7.378
+    com:
+    - 0.0
+    - 0.04533
+    - -0.00104
+    ixx: 0.068705
+    ixy: 4.43133e-09
+    ixz: -3.82826e-06
+    iyy: 0.026063
+    iyz: -0.000346407
+    izz: 0.0628887
+  upper_arm_link:
+    mass: 13.6933
+    com:
+    - 0.0
+    - 0.18054
+    - 0.2975
+    ixx: 1.06549
+    ixy: 2.5784e-12
+    ixz: -4.23742e-08
+    iyy: 1.05384
+    iyz: 1.05724e-10
+    izz: 0.050966
+  forearm_link:
+    mass: 6.5405
+    com:
+    - 6.0e-05
+    - 0.06568
+    - 0.22419
+    ixx: 0.431318
+    ixy: 2.24343e-05
+    ixz: 2.67179e-05
+    iyy: 0.399169
+    iyz: 0.0695327
+    izz: 0.0459548
+  wrist_1_link:
+    mass: 2.1561
+    com:
+    - -5.0e-05
+    - 0.10353
+    - 0.00203
+    ixx: 0.00852819
+    ixy: 4.52799e-06
+    ixz: -3.85079e-06
+    iyy: 0.00350908
+    iyz: -0.000118777
+    izz: 0.00725608
+  wrist_2_link:
+    mass: 2.1561
+    com:
+    - 5.0e-05
+    - 0.0021
+    - 0.08701
+    ixx: 0.00853731
+    ixy: 3.85795e-06
+    ixz: -4.53037e-06
+    iyy: 0.00726427
+    iyz: -0.000123078
+    izz: 0.00351001
+  wrist_3_link:
+    mass: 0.905
+    com:
+    - 0.0
+    - 0.04049
+    - -0.00019
+    ixx: 0.00269885
+    ixy: -3.72549e-09
+    ixz: 4.96631e-07
+    iyy: 0.000993051
+    iyz: 7.05164e-06
+    izz: 0.00269019

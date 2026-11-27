@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>ferro_compliance</name>
+  <version>1.0.0</version>
+  <description>FERRO compliance tests: joint-window lock, speed, stop response (+ placeholders for ISO 10218 / ISO/TS 15066 checks). Runs against mock, Gazebo or the real arm and writes a report.</description>
+  <maintainer email="akshay@example.com">Akshay</maintainer>
+  <license>Apache-2.0</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>trajectory_msgs</exec_depend>
+  <exec_depend>moveit_msgs</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>ferro_sdk</exec_depend>
+  <exec_depend>ferro_description</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>
