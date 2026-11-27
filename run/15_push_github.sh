@@ -15,14 +15,20 @@ git config user.email >/dev/null || git config user.email "akshaykangude@users.n
 git add -A
 git commit -q -m "FERRO update $(date +%Y-%m-%d\ %H:%M)" && echo "committed" || echo "(nothing new to commit)"
 git log --oneline | head -3
+export PATH="$HOME/.local/bin:$PATH"
 if ! command -v gh >/dev/null; then
-  echo; echo "GitHub CLI not installed. In this window run:"
-  echo "   sudo apt install -y gh     &&   gh auth login      (choose GitHub.com, HTTPS, login with browser)"
-  echo "then run 15_push_github again."; exit 2
+  echo "installing the official GitHub CLI into ~/.local/bin (no sudo) ..."
+  mkdir -p "$HOME/.local/bin" /tmp/ghcli && cd /tmp/ghcli || exit 2
+  TAG=$(curl -fsSL https://api.github.com/repos/cli/cli/releases/latest | python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])") || { echo "cannot reach api.github.com"; exit 2; }
+  V=${TAG#v}
+  curl -fsSL -o gh.tgz "https://github.com/cli/cli/releases/download/$TAG/gh_${V}_linux_amd64.tar.gz" || { echo "download failed"; exit 2; }
+  tar xzf gh.tgz && cp "gh_${V}_linux_amd64/bin/gh" "$HOME/.local/bin/gh" && chmod +x "$HOME/.local/bin/gh"
+  cd "$SRC"; echo "installed: $(gh --version | head -1)"
 fi
 if ! gh auth status >/dev/null 2>&1; then
-  echo; echo "Not logged in to GitHub. Starting: gh auth login  (choose GitHub.com, HTTPS, Login with a web browser)"
-  gh auth login -h github.com -p https -w || exit 3
+  printf '#!/bin/sh\ncmd.exe /c start "" "$1" >/dev/null 2>&1\n' > "$HOME/.local/bin/winbrowser"; chmod +x "$HOME/.local/bin/winbrowser"
+  echo; echo ">>> GitHub login: copy the one-time code below, the browser opens github.com/login/device - paste it and approve."
+  BROWSER="$HOME/.local/bin/winbrowser" gh auth login -h github.com -p https -w -s repo </dev/null || exit 3
   gh auth setup-git
 fi
 if ! gh repo view "$REPO" >/dev/null 2>&1; then
