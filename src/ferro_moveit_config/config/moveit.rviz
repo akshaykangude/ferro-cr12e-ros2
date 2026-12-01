@@ -67,6 +67,14 @@ Visualization Manager:
         Durability Policy: Transient Local
         Reliability Policy: Reliable
         Depth: 5
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Workspace (reach dome + reachable points)
+      Enabled: true
+      Topic:
+        Value: /ferro/workspace
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 5
     - Class: moveit_rviz_plugin/RobotState
       Name: JogTarget
       Enabled: true
@@ -103,7 +111,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 3.0
-      Focal Point: {X: 0.2, Y: 0.0, Z: 0.6}
-      Pitch: 0.35
-      Yaw: 0.9
+      Distance: 3.2
+      Focal Point: {X: 0.0, Y: 0.0, Z: 0.75}
+      Pitch: 0.18
+      Yaw: 0.0          # FRONT profile: camera on +X looking at the arm (J2/J3 axes pointing right)

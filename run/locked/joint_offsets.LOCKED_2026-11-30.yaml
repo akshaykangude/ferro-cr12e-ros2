@@ -1,0 +1,33 @@
+# =====================================================================================================
+#  LOCKED 2026-11-30 - verified on the real arm: real motion and RViz/simulation match.
+#  Do NOT change without re-checking every joint (+2 deg jog: real arm and RViz must turn the same way).
+#  Locked copy: run/locked/joint_offsets.LOCKED_2026-11-30.yaml
+# =====================================================================================================
+# FERRO joint angle offsets in DEGREES  (edit in Notepad, save, then restart 4_session)
+#
+#   shown angle = encoder angle + offset
+#
+# Put the arm in the pose that looks like the RViz model at 0 (zero pose), read each joint's angle in
+# RViz / the jog page, and enter the NEGATIVE of that reading here.
+#   example: arm in zero pose, J3 shows -90  ->  joint_3: 90.0
+# The driver adds this to every reading and subtracts it from every command, so RViz, MoveIt, the jog
+# page, the window and the API all use the same (real) angle. Simulation ignores this file.
+# After a change: save, then restart 4_session (0_stop_all -> 4_session). No rebuild needed.
+
+joint_1: 0.0
+joint_2: 0.0
+joint_3: 90.0
+joint_4: 0.0
+joint_5: -270.0    # was -90, shifted by -180 deg on 2026-11-30 (J5 read 180 in the zero pose)
+joint_6: 0.0
+
+# Direction per joint: 1 = as is, -1 = FLIP. Use -1 when the real joint turns one way and RViz the other way
+# for the same command (e.g. +30 deg: real arm goes right, RViz goes left). The zero pose stays zero.
+# After a change: save, restart 4_session (no rebuild). Simulation ignores this file.
+directions:
+  joint_1: -1
+  joint_2: -1
+  joint_3: 1
+  joint_4: -1
+  joint_5: -1
+  joint_6: 1

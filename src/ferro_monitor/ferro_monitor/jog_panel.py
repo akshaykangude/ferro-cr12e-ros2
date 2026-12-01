@@ -86,6 +86,9 @@ class JogBackend:
         self.move = node.create_client(MoveJoints, "/ferro/move_joints") if MoveJoints else None
         self.api_stop = node.create_client(Trigger, "/ferro/stop")
         self.on_result = None          # callback(ok, text) - set by the GUI
+        self.on_warning = None         # callback(text) - guard / goal-gate warnings (/ferro/warnings)
+        node.create_subscription(String, "/ferro/warnings",
+                                 lambda m: self.on_warning and self.on_warning(m.data), 20)
 
     # ---------------------------------------------------------------- description
     def _on_urdf(self, m):
@@ -243,6 +246,7 @@ class JogPanel(QtWidgets.QGroupBox):
         self.b, self.status = backend, status
         self.b.on_result = lambda ok, t: self.sig.emit(ok, t)
         self.sig.connect(self._result)
+        self.b.on_warning = lambda t: self.sig.emit(not t.startswith("NOT FEASIBLE"), "MoveIt: " + t)
         lay = QtWidgets.QVBoxLayout(self)
         lay.setSpacing(4)
 

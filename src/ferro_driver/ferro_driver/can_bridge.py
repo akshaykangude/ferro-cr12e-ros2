@@ -89,6 +89,7 @@ class Joint:
         self.cmd = None             # latest requested position (rad), already clamped
         self.cmd_t = 0.0
         self.cmd_v = 0.0            # estimated command velocity (rad/s)
+        self.cmd_vf = 0.0           # low-pass filtered command velocity (smooth streaming)
         self.cmd_hist = deque(maxlen=200)
         self.sent = None            # last position sent to drive (rad)
         self.bit4_high = False
@@ -126,6 +127,7 @@ class CanBridge(Node):
         self.kp = float(gp("position_gain", 4.0))
         self.settle_band = float(gp("settle_band", 0.01))
         self.vmin_frac = float(gp("min_profile_velocity_fraction", 0.05))
+        self.cmd_filter = min(1.0, max(0.05, float(gp("command_velocity_filter", 1.0))))   # 1 = no filter
         self.limit_margin = float(gp("limit_margin", 0.02))
         # commands are held this far INSIDE the window, so encoder rounding never reports a position a
         # hair past the limit (MoveIt would then refuse to plan away from it: START_STATE_INVALID)
@@ -353,6 +355,7 @@ class CanBridge(Node):
                 h.popleft()
             dt = now - h[0][0]
             j.cmd_v = (pos - h[0][1]) / dt if dt >= 0.02 else 0.0
+            j.cmd_vf += self.cmd_filter * (j.cmd_v - j.cmd_vf)     # removes DDS / timing jitter
             j.cmd, j.cmd_t = pos, now
 
     # ------------------------------------------------------------------ channel loop
@@ -437,7 +440,7 @@ class CanBridge(Node):
         if cmd is None:
             return
         age = now - j.cmd_t
-        v = j.cmd_v if age < 0.08 else 0.0
+        v = j.cmd_vf if age < 0.08 else 0.0
         e = cmd - j.pos
         vdes = v + self.kp * e
         vdes = max(-j.vmax, min(j.vmax, vdes))
@@ -616,6 +619,7 @@ class CanBridge(Node):
             return res
         for j in self.joints:
             j.cmd, j.cmd_v, j.sent = j.pos, 0.0, j.pos
+            j.cmd_vf = 0.0
             j.cmd_hist.clear()
         self.armed = True
         self.message = "ENABLED - accepting motion"

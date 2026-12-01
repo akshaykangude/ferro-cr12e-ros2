@@ -22,5 +22,7 @@ setup(
         "ferro_cli = ferro_sdk.cli:main",
         "ferro_jog = ferro_sdk.jog:main",
         "ferro_plan_watch = ferro_sdk.plan_watch:main",
+        "ferro_goal_gate = ferro_sdk.goal_gate:main",
+        "ferro_workspace = ferro_sdk.workspace:main",
     ]},
 )

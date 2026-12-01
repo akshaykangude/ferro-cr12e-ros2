@@ -28,6 +28,7 @@ def build(context):
     use_sim_time = context.launch_configurations["use_sim_time"].lower() == "true"
     rviz = context.launch_configurations["rviz"].lower() == "true"
     run_move_group = context.launch_configurations["move_group"].lower() == "true"
+    goal_gate = context.launch_configurations.get("goal_gate", "true").lower() == "true"
     limits_file = context.launch_configurations.get("limits_file", "")
     if limits_file:
         limits_file = os.path.expanduser(limits_file)
@@ -83,7 +84,14 @@ def build(context):
     nodes = []
     if run_move_group:
         nodes.append(Node(package="moveit_ros_move_group", executable="move_group", output="screen",
-                          parameters=params, arguments=["--ros-args", "--log-level", "info"]))
+                          parameters=params, arguments=["--ros-args", "--log-level", "info"],
+                          # goal gate: clear "not feasible" messages + range correction in front of move_group
+                          remappings=[("move_action", "move_action_inner")] if goal_gate else []))
+        if goal_gate:
+            nodes.append(Node(package="ferro_sdk", executable="ferro_goal_gate", output="screen",
+                              parameters=[{"use_sim_time": use_sim_time}]))
+        nodes.append(Node(package="ferro_sdk", executable="ferro_workspace", output="screen",
+                          parameters=[{"use_sim_time": use_sim_time}]))
     if rviz:
         nodes.append(Node(package="ferro_description", executable="joint_axes.py", output="log"))
         nodes.append(Node(package="rviz2", executable="rviz2", output="log",
@@ -104,5 +112,7 @@ def generate_launch_description():
                               description="false = RViz only (e.g. on a second PC / display)"),
         DeclareLaunchArgument("rviz_config", default_value="", description="custom .rviz file"),
         DeclareLaunchArgument("limits_file", default_value="", description="joint window yaml ('' = default)"),
+        DeclareLaunchArgument("goal_gate", default_value="true",
+                              description="check every MoveIt goal and explain why it is not feasible"),
         OpaqueFunction(function=build),
     ])
