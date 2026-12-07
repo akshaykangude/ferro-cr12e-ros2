@@ -103,7 +103,7 @@ One robot description drives every back-end with the same controllers, MoveIt co
 ## 4.1 Install (WSL2 Ubuntu 24.04)
 
 ```bash
-bash /mnt/c/Users/<you>/Documents/project/ferro_jazzy_ws/setup_wsl.sh
+bash /mnt/c/Users/<you>/Documents/project/FERRO/ferro_jazzy_ws/setup_wsl.sh
 ```
 
 The script installs ROS 2 Jazzy desktop, MoveIt 2, Gazebo Harmonic, ros2_control, `topic_based_ros2_control`, `canalystii`, `pyusb` and `pyqtgraph`, adds a udev rule for the CANalyst-II, copies the workspace to `~/ferro_jazzy_ws`, builds it and adds the setup lines to `~/.bashrc`. Run it again after editing files on the Windows side; the run script `1_update_build` does the same re-sync + build without re-installing packages.

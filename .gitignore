@@ -7,3 +7,4 @@ __pycache__/
 *.txt
 !src/**/CMakeLists.txt
 .vscode/
+src/*.backup_*

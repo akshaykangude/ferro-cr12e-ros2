@@ -1,0 +1,20 @@
+# Start the FERRO web page automatically when the NUC boots.
+#   sudo cp ferro-web.service /etc/systemd/system/
+#   (edit User= and the workspace path below)
+#   sudo systemctl daemon-reload && sudo systemctl enable --now ferro-web
+#   journalctl -u ferro-web -f        # log
+[Unit]
+Description=FERRO operator web page
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ferro
+Environment=ROS_DOMAIN_ID=0
+Environment=ROS_LOCALHOST_ONLY=1
+ExecStart=/bin/bash -lc 'source /opt/ros/humble/setup.bash && source $HOME/ferro_humble_ws/install/setup.bash && exec ros2 launch ferro_web web.launch.py'
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

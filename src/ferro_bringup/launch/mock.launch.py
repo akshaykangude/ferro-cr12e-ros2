@@ -22,7 +22,7 @@ def generate_launch_description():
         Node(package="ferro_monitor", executable="ferro_monitor", output="screen",
              condition=IfCondition(LaunchConfiguration("monitor"))),
         Node(package="ferro_sdk", executable="ferro_plan_watch", name="ferro_plan_watch", output="screen"),
-        rsp(desc), control_node(),
+        rsp(desc), control_node(description=desc),
         OpaqueFunction(function=lambda ctx: spawners(ctx)),
         moveit("false"),
         api("mock", use_sim_time=False),

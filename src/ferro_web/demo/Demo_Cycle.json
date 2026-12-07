@@ -1,0 +1,15 @@
+{"name": "Demo_Cycle",
+ "points": {
+  "P1_left":  [30.0, -9.74, 118.03, -17.76, -90.0, 0.0],
+  "P2_right": [-30.0, -9.74, 118.03, -17.76, -90.0, 45.0],
+  "P3_wrist": [0.0, -5.0, 110.0, -10.0, -60.0, -45.0]},
+ "steps": [
+  {"type": "zero", "speed": 0.15},
+  {"type": "wait", "s": 1.0},
+  {"type": "home", "speed": 0.15},
+  {"type": "ptp", "point": "P1_left", "speed": 0.15},
+  {"type": "wait", "s": 0.5},
+  {"type": "ptp", "point": "P2_right", "speed": 0.15},
+  {"type": "wait", "s": 0.5},
+  {"type": "free", "point": "P3_wrist", "speed": 0.1},
+  {"type": "home", "speed": 0.15}]}

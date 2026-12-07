@@ -1,0 +1,15 @@
+# FERRO web page settings (ros2 launch ferro_web web.launch.py)
+ferro_web:
+  ros__parameters:
+    port: 8090                 # http://<NUC-IP>:8090
+    host: "0.0.0.0"            # all network cards of the NUC ("127.0.0.1" = this PC only)
+    rate: 20.0                 # live data to the browser, Hz
+    title: "FERRO Cobot"
+    viewer_pin: ""             # "" = anyone on the network can WATCH; set a PIN to restrict
+    operator_pin: "ekts00332"  # operator password (letters + digits) - jog, enable, teach, run, recordings
+    allow_control: true        # false = monitor-only page for the FMS team
+    max_speed: 0.25            # cap on every motion started from the web (0..1)
+    max_jog_deg: 10.0          # biggest jog step
+    home_pose: "ready"         # named pose used by Home
+    data_dir: "~/.ferro_web"   # programs + event log
+    ros_commands: true         # accept JSON commands on /ferro_web/command (see web/INTERFACE.md)

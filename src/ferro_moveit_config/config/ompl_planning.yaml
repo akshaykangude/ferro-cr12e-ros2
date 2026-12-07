@@ -1,14 +1,16 @@
-planning_plugins: [ompl_interface/OMPLPlanner]
-request_adapters:
-  - default_planning_request_adapters/ResolveConstraintFrames
-  - default_planning_request_adapters/ValidateWorkspaceBounds
-  - default_planning_request_adapters/CheckStartStateBounds
-  - default_planning_request_adapters/CheckStartStateCollision
-response_adapters:
-  - default_planning_response_adapters/AddTimeOptimalParameterization
-  - default_planning_response_adapters/AddRuckigTrajectorySmoothing   # jerk-limited S-curves (smooth)
-  - default_planning_response_adapters/ValidateSolution
-  - default_planning_response_adapters/DisplayMotionPath
+# MoveIt 2 Humble format (one planning_plugin string, request_adapters as one string; Jazzy uses lists)
+planning_plugin: ompl_interface/OMPLPlanner
+request_adapters: >-
+  default_planner_request_adapters/AddTimeOptimalParameterization
+  default_planner_request_adapters/ResolveConstraintFrames
+  default_planner_request_adapters/FixWorkspaceBounds
+  default_planner_request_adapters/FixStartStateBounds
+  default_planner_request_adapters/FixStartStateCollision
+  default_planner_request_adapters/FixStartStatePathConstraints
+start_state_max_bounds_error: 0.1
+# jerk-limited smoothing (Jazzy: AddRuckigTrajectorySmoothing): add
+#   default_planner_request_adapters/AddRuckigTrajectorySmoothing
+# to the list above once ros-humble-moveit-planners has it on this PC
 planner_configs:
   RRTConnectkConfigDefault: {type: geometric::RRTConnect, range: 0.0}
   RRTstarkConfigDefault: {type: geometric::RRTstar, range: 0.0, goal_bias: 0.05, delay_collision_checking: 1}

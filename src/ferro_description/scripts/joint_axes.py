@@ -123,7 +123,7 @@ def main():
     n = JointAxes()
     try:
         rclpy.spin(n)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+    except (KeyboardInterrupt, getattr(rclpy.executors, "ExternalShutdownException", KeyboardInterrupt)):
         pass
     finally:
         n.destroy_node()

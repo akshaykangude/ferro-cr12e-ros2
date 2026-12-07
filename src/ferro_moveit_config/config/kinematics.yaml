@@ -1,5 +1,5 @@
 # KDL ships with MoveIt. For faster/more robust IK on this UR-style arm install pick_ik
-# (sudo apt install ros-jazzy-pick-ik) and switch the plugin line below.
+# (sudo apt install ros-humble-pick-ik) and switch the plugin line below.
 arm:
   kinematics_solver: kdl_kinematics_plugin/KDLKinematicsPlugin
   # kinematics_solver: pick_ik/PickIkPlugin

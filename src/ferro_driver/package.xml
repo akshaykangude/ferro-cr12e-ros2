@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>ferro_driver</name>
-  <version>1.0.0</version>
+  <version>3.0.0</version>
   <description>FERRO real-arm driver: CANalyst-II CANopen CiA-402 bridge for topic_based_ros2_control</description>
   <maintainer email="akshay@example.com">Akshay</maintainer>
   <license>Apache-2.0</license>

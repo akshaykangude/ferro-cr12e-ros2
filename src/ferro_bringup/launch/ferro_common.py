@@ -53,9 +53,11 @@ def controllers_file():
     return PathJoinSubstitution([FindPackageShare("ferro_description"), "config", "ros2_controllers.yaml"])
 
 
-def control_node(extra_params=None):
+def control_node(extra_params=None, description=None):
+    # Humble: ros2_control_node reads the URDF from its robot_description PARAMETER (Jazzy: from the topic)
     return Node(package="controller_manager", executable="ros2_control_node", output="screen",
-                parameters=[controllers_file()] + (extra_params or []),
+                parameters=[controllers_file()] + ([{"robot_description": description}] if description is not None
+                                                   else []) + (extra_params or []),
                 remappings=[("~/robot_description", "/robot_description")])
 
 
@@ -69,7 +71,8 @@ def spawners(context, use_sim_time=False, after=None, delay=0.0):
         pfile = os.path.join(FindPackageShare("ferro_description").perform(context),
                              "config", "gripper_controllers", f"{ee}.yaml")
         nodes.append(Node(package="controller_manager", executable="spawner", output="screen",
-                          arguments=["gripper_controller", "-p", pfile] + common,
+                          arguments=["gripper_controller", "-t", "joint_trajectory_controller/JointTrajectoryController",
+                                     "-p", pfile] + common,
                           parameters=[{"use_sim_time": use_sim_time}]))
     if after is not None:
         return [RegisterEventHandler(OnProcessExit(target_action=after, on_exit=nodes))]

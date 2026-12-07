@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>ferro_sdk</name>
-  <version>1.0.0</version>
+  <version>3.0.0</version>
   <description>FERRO SDK: high-level Python API, ferro_api node (ROS 2 services + REST/JSON), CLI and examples</description>
   <maintainer email="akshay@example.com">Akshay</maintainer>
   <license>Apache-2.0</license>

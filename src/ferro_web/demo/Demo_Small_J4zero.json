@@ -1,0 +1,19 @@
+{"name": "Demo_Small_J4zero",
+ "points": {
+  "P1": [20.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+  "P2": [20.0, 15.0, -15.0, 0.0, 0.0, 0.0],
+  "P3": [-20.0, 15.0, -15.0, 0.0, 15.0, 20.0],
+  "P4": [-20.0, 0.0, 0.0, 0.0, -15.0, -20.0],
+  "P5": [0.0, 10.0, -10.0, 0.0, 10.0, 0.0]},
+ "steps": [
+  {"type": "zero", "speed": 0.15},
+  {"type": "wait", "s": 0.5},
+  {"type": "ptp", "point": "P1", "speed": 0.15},
+  {"type": "ptp", "point": "P2", "speed": 0.15},
+  {"type": "wait", "s": 0.5},
+  {"type": "ptp", "point": "P3", "speed": 0.15},
+  {"type": "ptp", "point": "P4", "speed": 0.15},
+  {"type": "wait", "s": 0.5},
+  {"type": "ptp", "point": "P5", "speed": 0.15},
+  {"type": "zero", "speed": 0.15},
+  {"type": "wait", "s": 1.0}]}

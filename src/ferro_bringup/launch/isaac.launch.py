@@ -13,7 +13,7 @@ from launch.actions import OpaqueFunction
 def generate_launch_description():
     desc = robot_description("isaac")
     return LaunchDescription(common_args() + [
-        rsp(desc, use_sim_time=True), control_node([{"use_sim_time": True}]),
+        rsp(desc, use_sim_time=True), control_node([{"use_sim_time": True}], description=desc),
         OpaqueFunction(function=lambda ctx: spawners(ctx, use_sim_time=True, delay=2.0)),
         moveit("true"),
         api("isaac", use_sim_time=True),

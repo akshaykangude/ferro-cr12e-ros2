@@ -208,12 +208,12 @@ class SimTransport:
         threading.Thread(target=self._phys, daemon=True).start()
 
     def _phys(self):
-        last, hb = time.time(), 0
+        last, hb = time.monotonic(), 0       # monotonic: a wall-clock step (WSL time sync) must not move the sim joints
         while self.run:
             time.sleep(0.002)
-            now = time.time()
+            now = time.monotonic()
             for d in self.drives.values():
-                d.step(now - last)
+                d.step(min(max(now - last, 0.0), 0.05))
             last = now
             if now - hb > 0.3:
                 hb = now

@@ -1,11 +1,11 @@
 <?xml version="1.0"?>
-<!-- Gazebo Harmonic (gz-sim 8) settings for FERRO -->
+<!-- Gazebo Fortress (ign-gazebo 6, ROS 2 Humble) settings for FERRO -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:macro name="ferro_gazebo" params="prefix controllers_file">
     <gazebo>
-      <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <plugin filename="libign_ros2_control-system.so" name="ign_ros2_control::IgnitionROS2ControlPlugin">
         <parameters>${controllers_file}</parameters>
-        <!-- position command -> velocity = gain * error * update_rate inside gz_ros2_control
+        <!-- position command -> velocity = gain * error * update_rate inside ign_ros2_control
              (1.0 at 200 Hz = 200 1/s: stiff tracking, no chatter; >5 starts to chatter) -->
         <position_proportional_gain>1.0</position_proportional_gain>
       </plugin>

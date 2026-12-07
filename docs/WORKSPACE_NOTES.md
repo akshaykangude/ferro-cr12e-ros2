@@ -46,7 +46,7 @@ ros2 launch ferro_moveit_msa demo.launch.py              # standard MoveIt demo:
 ## 1. Install (WSL2 Ubuntu 24.04)
 
 ```bash
-bash /mnt/c/Users/<you>/Documents/project/ferro_jazzy_ws/setup_wsl.sh
+bash /mnt/c/Users/<you>/Documents/project/FERRO/ferro_jazzy_ws/setup_wsl.sh
 ```
 
 The script installs ROS 2 Jazzy desktop, MoveIt 2, Gazebo Harmonic, ros2_control and topic_based_ros2_control. It also installs `canalystii` and `pyqtgraph`, then adds a udev rule for the CANalyst-II. Finally it copies the workspace to `~/ferro_jazzy_ws`, builds it and adds the setup lines to `~/.bashrc`. Open a new terminal afterwards.

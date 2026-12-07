@@ -315,7 +315,7 @@ def main(args=None):
     ex.add_node(n)
     try:
         ex.spin()
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+    except (KeyboardInterrupt, getattr(rclpy.executors, "ExternalShutdownException", KeyboardInterrupt)):
         pass
     finally:
         n.destroy_node()

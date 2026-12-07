@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!--
   ros2_control for FERRO. One description, four back-ends, same controllers on top:
-    mode=gz     Gazebo Harmonic        gz_ros2_control/GazeboSimSystem
+    mode=gz     Gazebo Fortress        ign_ros2_control/IgnitionSystem   (ROS 2 Humble)
     mode=mock   no simulator (fast)    mock_components/GenericSystem
     mode=real   real arm               topic_based_ros2_control/TopicBasedSystem
                                        <-> ferro_driver can_bridge (CANalyst-II, CANopen CiA-402)
@@ -13,7 +13,7 @@
   <xacro:macro name="ferro_hardware_plugin" params="mode cmd_topic state_topic">
     <hardware>
       <xacro:if value="${mode == 'gz'}">
-        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+        <plugin>ign_ros2_control/IgnitionSystem</plugin>
       </xacro:if>
       <xacro:if value="${mode == 'mock'}">
         <plugin>mock_components/GenericSystem</plugin>

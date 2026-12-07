@@ -455,7 +455,7 @@ def main(args=None):
     ex.add_node(node)
     try:
         ex.spin()
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+    except (KeyboardInterrupt, getattr(rclpy.executors, "ExternalShutdownException", KeyboardInterrupt)):
         pass
     finally:
         node.shutdown()

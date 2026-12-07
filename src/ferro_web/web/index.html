@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FERRO Cobot · Operator</title>
+<style>
+:root{
+  --bg:#0a0e13;--bg2:#0e141b;--panel:#121a24;--panel2:#16202c;--line:#223041;--txt:#dbe6f1;--mut:#7f93a8;
+  --acc:#2dd4ee;--acc2:#0ea5c6;--amb:#f5a524;--ok:#22c55e;--bad:#ef4444;--r:14px;
+  --j1:#2dd4ee;--j2:#f5a524;--j3:#a78bfa;--j4:#22c55e;--j5:#f472b6;--j6:#facc15;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--txt);font:14px/1.45 "Segoe UI",Roboto,Ubuntu,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input,select{font:inherit;color:var(--txt);background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:7px 10px;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+.mono{font-family:"JetBrains Mono",Consolas,"DejaVu Sans Mono",monospace;font-variant-numeric:tabular-nums}
+.mut{color:var(--mut)}
+/* ---------- shell */
+#app{display:grid;grid-template-columns:76px 1fr;grid-template-rows:62px 1fr;height:100vh}
+header{grid-column:1/3;display:flex;align-items:center;gap:14px;padding:0 18px;background:linear-gradient(90deg,#0c131b,#0f1823);border-bottom:1px solid var(--line);position:relative;z-index:3}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.14em}
+.logo svg{width:34px;height:34px}
+.logo small{display:block;font-weight:500;letter-spacing:.08em;color:var(--mut);font-size:10.5px}
+.ring{transform-origin:50% 50%;animation:spin 8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.grow{flex:1}
+.pill{display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mut);box-shadow:0 0 0 0 currentColor}
+.dot.ok{background:var(--ok);color:rgba(34,197,94,.5);animation:pulse 2s infinite}
+.dot.bad{background:var(--bad);color:rgba(239,68,68,.6);animation:pulse 1s infinite}
+.dot.warn{background:var(--amb);color:rgba(245,165,36,.5);animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 currentColor}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+#estop{background:radial-gradient(circle at 35% 30%,#ff6b6b,#c81e1e 60%,#8f1010);color:#fff;font-weight:800;letter-spacing:.08em;border-radius:12px;padding:9px 16px;border:2px solid #ffb4b4;box-shadow:0 0 18px rgba(239,68,68,.35);transition:transform .1s}
+#estop:active{transform:scale(.94)}
+nav{background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding-top:10px;gap:6px}
+nav button{width:60px;height:58px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;color:var(--mut);position:relative;transition:background .2s,color .2s}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
+nav button:hover{background:var(--panel);color:var(--txt)}
+nav button.on{background:var(--panel2);color:var(--acc)}
+nav button.on::before{content:"";position:absolute;left:-8px;top:14px;bottom:14px;width:3px;border-radius:3px;background:var(--acc);box-shadow:0 0 10px var(--acc)}
+nav .badge{position:absolute;top:5px;right:8px;background:var(--bad);color:#fff;font-size:10px;border-radius:99px;padding:0 5px;min-width:16px;display:none}
+main{overflow:auto;position:relative;padding:18px 20px 30px}
+.page{display:none;animation:enter .35s cubic-bezier(.2,.8,.2,1)}
+.page.on{display:block}
+@keyframes enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+h2{font-size:17px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+h3{font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin-bottom:10px}
+.grid{display:grid;gap:14px}
+.card{background:linear-gradient(180deg,var(--panel),#101720);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;position:relative;overflow:hidden}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.kpi .v{font-size:24px;font-weight:650;margin-top:2px}
+.kpi .s{font-size:12px;color:var(--mut)}
+.kpi::after{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:radial-gradient(var(--glow,rgba(45,212,238,.18)),transparent 70%)}
+/* ---------- buttons */
+.btn{padding:9px 15px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:600;transition:all .15s;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.btn:hover{border-color:var(--acc);box-shadow:0 0 0 3px rgba(45,212,238,.08)}
+.btn:active{transform:scale(.96)}
+.btn.pri{background:linear-gradient(180deg,#1fb6d3,#0b8fae);border-color:#41d9f2;color:#03141a}
+.btn.ok{background:linear-gradient(180deg,#22a75a,#15803d);border-color:#4ade80;color:#fff}
+.btn.warn{background:linear-gradient(180deg,#e0901a,#b86e05);border-color:#fbbf24;color:#1a0f00}
+.btn.bad{background:linear-gradient(180deg,#dc3b3b,#a51d1d);border-color:#f87171;color:#fff}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:8px}
+.btn[disabled]{opacity:.35;pointer-events:none}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* ---------- gauges */
+.gauges{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.gauge{text-align:center;padding:12px 10px 14px}
+.gauge svg{width:100%;max-width:170px;height:auto;display:block;margin:0 auto}
+.gauge .name{position:absolute;left:12px;top:10px;font-weight:700;font-size:13px}
+.gauge .st{position:absolute;right:12px;top:12px}
+.gauge .val{font-size:21px;font-weight:650;margin-top:-10px}
+.gauge .sub{display:flex;justify-content:space-around;font-size:11.5px;color:var(--mut);margin-top:4px}
+.gauge .sub b{color:var(--txt);font-weight:600}
+.vbar{height:4px;border-radius:4px;background:var(--bg2);margin:8px 6px 0;position:relative;overflow:hidden}
+.vbar i{position:absolute;top:0;bottom:0;left:50%;background:var(--c);border-radius:4px;transition:all .12s linear}
+/* ---------- charts */
+.chart{height:210px;position:relative}
+.chart canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:6px;flex-wrap:wrap}
+.legend button{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:12px;transition:opacity .2s}
+.legend button i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.legend button.off{opacity:.35}
+.seg{display:inline-flex;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{padding:5px 11px;border-radius:8px;font-size:12.5px;color:var(--mut)}
+.seg button.on{background:var(--panel2);color:var(--acc)}
+/* ---------- jog */
+.jogrow{display:grid;grid-template-columns:70px 64px 1fr 64px 110px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line)}
+.jogrow:last-child{border:0}
+.jbtn{height:52px;border-radius:12px;font-size:24px;font-weight:700;background:var(--panel2);border:1px solid var(--line);transition:all .1s;user-select:none;-webkit-user-select:none;touch-action:none}
+.jbtn.held{background:var(--acc);color:#04161b;box-shadow:0 0 18px rgba(45,212,238,.5);transform:scale(.95)}
+.track{height:10px;border-radius:10px;background:var(--bg2);position:relative;border:1px solid var(--line)}
+.track i{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);margin-left:-8px;transition:left .12s linear}
+.track::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mut);opacity:.5}
+input[type=range]{padding:0;accent-color:var(--acc);border:0;background:none}
+.tcprow{display:grid;grid-template-columns:70px 64px 1fr 64px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}
+.tcprow .v{text-align:center;font-size:17px}
+#gjIn label,#gpIn label{display:flex;flex-direction:column;font-size:11.5px;color:var(--mut);gap:3px}
+#gjIn input,#gpIn input{width:92px}
+/* ---------- tables */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--mut);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:8px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+td{padding:7px 8px;border-bottom:1px solid rgba(34,48,65,.6)}
+tr.sel td{background:rgba(45,212,238,.08)}
+tr.run td{background:rgba(34,197,94,.13)}
+tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
+.scroll{max-height:360px;overflow:auto}
+.tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11.5px;font-weight:600;background:var(--bg2);border:1px solid var(--line)}
+.tag.ok{color:var(--ok);border-color:rgba(34,197,94,.4)}
+.tag.bad{color:var(--bad);border-color:rgba(239,68,68,.45)}
+.tag.warn{color:var(--amb);border-color:rgba(245,165,36,.45)}
+.tag.acc{color:var(--acc);border-color:rgba(45,212,238,.45)}
+/* ---------- errors */
+.bars .b{display:grid;grid-template-columns:minmax(120px,190px) 1fr 44px;gap:10px;align-items:center;margin:7px 0;font-size:12.5px}
+.bars .b span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bars .t{height:14px;background:var(--bg2);border-radius:5px;overflow:hidden}
+.bars .t i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,var(--bad),#f97316);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.hist{display:flex;align-items:flex-end;gap:3px;height:120px;padding-top:6px}
+.hist i{flex:1;background:linear-gradient(180deg,#f97316,var(--bad));border-radius:3px 3px 0 0;min-height:2px;transition:height .8s cubic-bezier(.2,.8,.2,1);opacity:.85}
+.hist i:hover{opacity:1}
+/* ---------- connection */
+.flow{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 4px}
+.node{flex:0 0 auto;text-align:center;width:120px}
+.node .ic{width:62px;height:62px;margin:0 auto 6px;border-radius:16px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);transition:all .3s}
+.node .ic svg{width:30px;height:30px;stroke:var(--acc);fill:none;stroke-width:1.6}
+.node.down .ic{border-color:var(--bad);box-shadow:0 0 14px rgba(239,68,68,.35)}
+.node.down .ic svg{stroke:var(--bad)}
+.wire{flex:1;height:4px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
+.wire.ok{background:rgba(45,212,238,.18)}
+.wire.ok::after{content:"";position:absolute;top:0;bottom:0;width:30%;background:linear-gradient(90deg,transparent,var(--acc),transparent);animation:flow 1.1s linear infinite}
+.wire.bad{background:rgba(239,68,68,.35)}
+@keyframes flow{from{left:-30%}to{left:100%}}
+/* ---------- program */
+.prog{grid-template-columns:minmax(300px,1fr) minmax(380px,1.4fr)}
+@media(max-width:1000px){.prog{grid-template-columns:1fr}.jogrow{grid-template-columns:50px 54px 1fr 54px 80px}}
+.steptype{font-weight:700;font-size:12px;letter-spacing:.05em}
+.prog-bar{height:6px;border-radius:6px;background:var(--bg2);overflow:hidden;margin-top:8px}
+.prog-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--acc));transition:width .4s}
+/* ---------- 3D view */
+.v3card{padding:0;min-height:340px;display:flex;flex-direction:column}
+.v3card h3{position:absolute;left:16px;top:12px;z-index:2;pointer-events:none}
+.v3slot{flex:1;position:relative;min-height:300px}
+#v3{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none;border-radius:var(--r)}
+#v3:active{cursor:grabbing}
+.v3tools{position:absolute;right:10px;top:10px;z-index:2;display:flex;gap:6px}
+.v3msg{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:var(--mut);font-size:12px;pointer-events:none;z-index:2}
+.ovtop{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);margin-bottom:14px}
+.ovtop .gauges{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1100px){.ovtop{grid-template-columns:1fr}}
+/* ---------- docs */
+.doc{max-width:980px}.doc h1{font-size:22px;margin:4px 0 12px}.doc h2{font-size:17px;margin:22px 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.doc h3{text-transform:none;letter-spacing:0;font-size:14px;color:var(--txt);margin:16px 0 6px}.doc p,.doc li{margin:6px 0;color:#c4d2df}.doc ul{padding-left:22px}
+.doc code{font-family:Consolas,"DejaVu Sans Mono",monospace;background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:12.5px}
+.doc pre{background:#0a1017;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;margin:8px 0;position:relative}
+.doc pre code{border:0;background:none;padding:0;font-size:12.5px;line-height:1.55;color:#cfe3f1}
+.doc table{margin:8px 0}.doc td code{white-space:nowrap}
+/* ---------- overlays */
+#login{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(ellipse at 30% 20%,#11283a,#070a0e 60%)}
+#login .box{width:min(380px,92vw);background:rgba(18,26,36,.92);border:1px solid var(--line);border-radius:20px;padding:30px 28px;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:enter .6s}
+#login .logo{justify-content:center;margin-bottom:22px;font-size:20px}
+#login .logo svg{width:52px;height:52px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.pad button{height:48px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:18px;font-weight:600}
+.pad button:active{background:var(--acc);color:#04161b}
+.pinshow{text-align:center;font-size:26px;letter-spacing:.5em;height:38px}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+#toasts{position:fixed;right:18px;bottom:18px;z-index:30;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--acc);padding:10px 14px;border-radius:10px;max-width:420px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:tin .3s}
+.toast.bad{border-left-color:var(--bad)}.toast.ok{border-left-color:var(--ok)}
+@keyframes tin{from{opacity:0;transform:translateX(30px)}}
+#demo{display:none;position:fixed;left:50%;transform:translateX(-50%);top:66px;z-index:4;background:var(--amb);color:#1a0f00;font-weight:700;font-size:12px;padding:3px 12px;border-radius:0 0 10px 10px}
+.viewonly .ctl{display:none!important}
+.lock{display:none;padding:10px 14px;border-radius:10px;background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.35);color:var(--amb);margin-bottom:12px}
+.viewonly .lock{display:block}
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="box">
+    <div class="logo">
+      <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="#223041" stroke-width="3"/>
+        <circle class="ring" cx="24" cy="24" r="21" fill="none" stroke="#2dd4ee" stroke-width="3" stroke-dasharray="34 98" stroke-linecap="round"/>
+        <path d="M15 33 L22 19 L29 25 L34 14" fill="none" stroke="#f5a524" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="22" cy="19" r="2.6" fill="#dbe6f1"/><circle cx="29" cy="25" r="2.6" fill="#dbe6f1"/></svg>
+      <div><span id="lgTitle">FERRO</span><small>OPERATOR STATION</small></div>
+    </div>
+    <div class="seg" style="width:100%;display:flex" id="roleSeg">
+      <button class="on" data-r="viewer" style="flex:1">Monitor</button>
+      <button data-r="operator" style="flex:1">Operator</button>
+    </div>
+    <div id="pinArea">
+      <input id="pinIn" type="password" autocomplete="current-password" placeholder="password" style="width:100%;margin-top:14px;font-size:18px;text-align:center;letter-spacing:.2em">
+      <div class="pad" id="pad"></div>
+    </div>
+    <button class="btn pri" style="width:100%;padding:12px" id="loginBtn">Enter</button>
+    <p class="mut" style="text-align:center;margin-top:12px;font-size:12px" id="lgMsg">Monitor: live data only · Operator: jog, teach, run, recordings (password)</p>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="#223041" stroke-width="3"/>
+        <circle class="ring" cx="24" cy="24" r="21" fill="none" stroke="#2dd4ee" stroke-width="3" stroke-dasharray="34 98" stroke-linecap="round"/>
+        <path d="M15 33 L22 19 L29 25 L34 14" fill="none" stroke="#f5a524" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><span id="hdTitle">FERRO</span><small>OPERATOR STATION</small></div>
+    </div>
+    <div class="grow"></div>
+    <div class="pill"><span class="dot" id="dConn"></span><span id="tConn">connecting…</span></div>
+    <div class="pill"><span class="dot" id="dRobot"></span><span id="tRobot">—</span></div>
+    <div class="pill mono" id="tMode">mode —</div>
+    <div class="pill" id="ctlPill" style="cursor:pointer" title="Operator control"><span class="dot" id="dCtl"></span><span id="tCtl">viewer</span></div>
+    <button class="pill" id="logout" title="Log out">⎋</button>
+    <button id="estop" class="ctl" title="Quick stop + disable all drives">E-STOP</button>
+  </header>
+  <nav id="nav">
+    <button data-p="overview" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Overview</button>
+    <button data-p="graphs"><svg viewBox="0 0 24 24"><path d="M3 20h18M4 16l5-6 4 4 7-9"/></svg>Graphs</button>
+    <button data-p="jog" class="ctl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5M9 5l3-3 3 3M9 19l3 3 3-3"/></svg>Jog</button>
+    <button data-p="program"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>Program</button>
+    <button data-p="errors"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>Errors<span class="badge" id="errBadge"></span></button>
+    <button data-p="api"><svg viewBox="0 0 24 24"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M14 4l-4 16"/></svg>API</button>
+    <button data-p="conn"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="6" rx="1.5"/><rect x="14" y="14" width="8" height="6" rx="1.5"/><path d="M6 10v4h12v0M18 14v-4"/></svg>Connect</button>
+  </nav>
+  <main>
+    <div id="demo">DEMO DATA — robot not connected</div>
+
+    <!-- =================== OVERVIEW -->
+    <section class="page on" id="p-overview">
+      <div class="grid kpis" style="margin-bottom:14px">
+        <div class="card kpi"><h3>Robot</h3><div class="v" id="kState">—</div><div class="s" id="kMsg">&nbsp;</div></div>
+        <div class="card kpi" style="--glow:rgba(34,197,94,.18)"><h3>Drives enabled</h3><div class="v mono" id="kEn">—</div><div class="s" id="kFault">&nbsp;</div></div>
+        <div class="card kpi" style="--glow:rgba(245,165,36,.18)"><h3>Communication</h3><div class="v mono" id="kHz">—</div><div class="s" id="kHzS">CAN feedback rate</div></div>
+        <div class="card kpi" style="--glow:rgba(239,68,68,.18)"><h3>Errors · 24 h</h3><div class="v mono" id="kErr">—</div><div class="s" id="kErrS">&nbsp;</div></div>
+        <div class="card kpi" style="--glow:rgba(167,139,250,.2)"><h3>Program</h3><div class="v" id="kProg" style="font-size:18px">idle</div><div class="s" id="kProgS">&nbsp;</div></div>
+      </div>
+      <div class="card ctl" style="margin-bottom:14px;padding:10px 14px">
+        <div class="row"><b style="margin-right:6px">Quick move</b>
+          <button class="btn ok sm" data-cmd="enable">⏻ Enable</button>
+          <button class="btn sm" data-q="home" title="named pose 'ready' (set home_pose in ferro_web.yaml)">⌂ Home</button>
+          <button class="btn sm" data-q="zero" title="all joints 0° (arm straight up)">⓪ Zero</button>
+          <button class="btn warn sm" data-cmd="fault_reset">↺ Fault reset</button>
+          <button class="btn bad sm" data-cmd="stop">■ Stop</button>
+          <span class="mut" style="font-size:12px">speed</span><input type="range" id="qspd" min="1" max="100" value="20" style="width:110px"><span class="mono mut" id="qspdV" style="font-size:12px">20 %</span>
+        </div></div>
+      <div class="grid ovtop">
+        <div class="card v3card"><h3>Robot · live 3D</h3><div class="v3slot" data-slot="overview"></div></div>
+        <div class="grid gauges" id="gauges"></div>
+      </div>
+      <div class="grid" style="grid-template-columns:2fr 1fr;margin-top:14px" id="ovBottom">
+        <div class="card"><h3>Joint speed · live</h3><div class="chart" style="height:170px"><canvas id="cOv"></canvas></div></div>
+        <div class="card"><h3>Latest events</h3><div id="ovEvents" class="scroll" style="max-height:170px"></div></div>
+      </div>
+    </section>
+
+    <!-- =================== GRAPHS -->
+    <section class="page" id="p-graphs">
+      <div class="row" style="margin-bottom:12px">
+        <div class="legend" id="legend"></div><div class="grow"></div>
+        <div class="seg" id="winSeg"><button data-w="10">10 s</button><button data-w="30" class="on">30 s</button><button data-w="60">60 s</button><button data-w="all">All</button></div>
+        <button class="btn sm" id="pauseBtn">❚❚ Pause</button>
+        <button class="btn sm" id="csvBtn">⤓ CSV</button>
+      </div>
+      <div class="card ctl" style="margin-bottom:14px">
+        <div class="row">
+          <b>Recorder</b><span class="mut" style="font-size:12px">operator only · recorded on the NUC at 20 Hz, kept in ~/.ferro_web/recordings</span>
+          <div class="grow"></div>
+          <input id="recName" placeholder="name (optional)" style="width:170px">
+          <button class="btn bad sm" id="recBtn">● Record</button>
+          <span class="mono" id="recInfo"></span>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <span class="mut">Recordings</span><select id="recSel" style="min-width:240px"></select>
+          <button class="btn sm pri" id="recOpen">▶ Open graph</button>
+          <button class="btn sm" id="recCsv">⤓ CSV</button>
+          <button class="btn sm" id="recDel">🗑</button>
+          <button class="btn sm" id="recLive" style="display:none">● Back to live</button>
+          <span class="mut" id="recView" style="font-size:12px"></span>
+        </div>
+        <div class="row" id="scrubRow" style="margin-top:8px;display:none"><span class="mut" style="font-size:12px">scroll</span><input type="range" id="scrub" min="0" max="1000" value="1000" style="flex:1"></div>
+      </div>
+      <div class="grid">
+        <div class="card"><h3>Position · deg</h3><div class="chart"><canvas id="cPos"></canvas></div></div>
+        <div class="card"><h3>Velocity · deg/s</h3><div class="chart"><canvas id="cVel"></canvas></div></div>
+        <div class="card"><h3>Acceleration · deg/s²</h3><div class="chart"><canvas id="cAcc"></canvas></div></div>
+        <div class="card ctl"><h3>Torque · N·m <span style="text-transform:none;letter-spacing:0;font-weight:400">(operator only)</span></h3><div class="chart"><canvas id="cTq"></canvas></div></div>
+      </div>
+    </section>
+
+    <!-- =================== JOG -->
+    <section class="page" id="p-jog">
+      <div class="lock">Monitor login — jog needs an operator login.</div>
+      <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(260px,1fr)">
+        <div class="card">
+          <h2>Jog <div class="seg" id="jogMode"><button data-m="joint" class="on">Joint</button><button data-m="tcp">TCP · X Y Z / R P Y</button><button data-m="goto">Go to</button></div>
+            <span class="mut" style="font-size:12.5px;font-weight:400">hold a button to keep moving</span></h2>
+          <div class="row" style="margin-bottom:8px">
+            <span class="mut jm-joint">Step</span>
+            <div class="seg jm-joint" id="stepSeg"><button data-s="0.5">0.5°</button><button data-s="1">1°</button><button data-s="2" class="on">2°</button><button data-s="5">5°</button><button data-s="10">10°</button></div>
+            <span class="mut" style="margin-left:10px">Speed</span>
+            <input type="range" id="spd" min="1" max="100" value="20" style="width:140px">
+            <span class="mono" id="spdV">20 %</span>
+          </div>
+          <div id="jogRows" class="jm-joint"></div>
+          <div id="jogTcp" class="jm-tcp" style="display:none">
+            <div class="row" style="margin:4px 0 10px">
+              <span class="mut">Frame</span><div class="seg" id="frameSeg"><button data-f="base" class="on" title="robot base: X forward, Z up">Base</button><button data-f="tool" title="TCP / tool flange frame">Tool (TCP)</button></div>
+              <span class="mut">Step</span><div class="seg" id="mmSeg"><button data-s="1">1 mm</button><button data-s="5" class="on">5</button><button data-s="10">10</button><button data-s="25">25</button><button data-s="50">50</button></div>
+              <div class="seg" id="degSeg"><button data-s="1">1°</button><button data-s="2" class="on">2°</button><button data-s="5">5°</button><button data-s="10">10°</button></div>
+              <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" id="tcpLin" checked style="width:17px;height:17px;accent-color:var(--acc)"> straight line</label>
+            </div>
+            <div id="tcpRows"></div>
+          </div>
+          <div id="jogGoto" class="jm-goto" style="display:none">
+            <h3 style="margin-top:6px">Joint angles · deg</h3>
+            <div class="row" id="gjIn"></div>
+            <div class="row" style="margin:10px 0 18px"><button class="btn sm" id="gjCur">⟲ Current</button><button class="btn pri" id="gjGo">▶ Move to joint angles</button></div>
+            <h3>TCP pose · base frame · X Y Z mm, Roll Pitch Yaw deg</h3>
+            <div class="row" id="gpIn"></div>
+            <div class="row" style="margin-top:10px"><button class="btn sm" id="gpCur">⟲ Current</button>
+              <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" id="gpLin" style="width:17px;height:17px;accent-color:var(--acc)"> straight line</label>
+              <button class="btn pri" id="gpGo">▶ Move TCP to pose</button></div>
+            <p class="mut" style="font-size:12px;margin-top:10px">Every move is planned by MoveIt and checked by the FERRO guard (limits, collisions, reach); speed = the slider above.</p>
+          </div>
+        </div>
+        <div class="grid" style="align-content:start">
+          <div class="card v3card" style="min-height:300px"><h3>Robot</h3><div class="v3slot" data-slot="jog"></div></div>
+          <div class="card">
+            <h3>Drives</h3>
+            <div class="grid" style="grid-template-columns:1fr 1fr">
+              <button class="btn ok" data-cmd="enable">⏻ Enable</button>
+              <button class="btn" data-cmd="disable">Disable</button>
+              <button class="btn warn" data-cmd="fault_reset">↺ Fault reset</button>
+              <button class="btn" id="homeBtn">⌂ Home</button>
+              <button class="btn" id="zeroBtn" style="grid-column:1/3" title="all joints 0° (arm straight up)">⓪ Zero position</button>
+              <button class="btn bad" data-cmd="stop" style="grid-column:1/3;padding:13px">■ STOP MOTION</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Status</h3>
+            <div id="jogStatus" class="mono" style="font-size:12.5px;line-height:1.9"></div>
+            <div class="mut" style="font-size:12px;margin-top:8px" id="lastCmd"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================== PROGRAM -->
+    <section class="page" id="p-program">
+      <div class="lock">Monitor login — you can view programs; teaching and running needs an operator login.</div>
+      <div class="card" style="margin-bottom:14px">
+        <div class="row">
+          <span class="mut">Program</span>
+          <select id="progSel" style="min-width:170px"></select>
+          <input id="progName" placeholder="name" style="width:160px" class="ctl">
+          <button class="btn sm ctl" id="pNew">＋ New</button>
+          <button class="btn sm pri ctl" id="pSave">💾 Save</button>
+          <button class="btn sm ctl" id="pDel">🗑 Delete</button>
+          <button class="btn sm ctl" id="pSel" title="the program the NUC runs (also from ROS: {&quot;cmd&quot;:&quot;run&quot;})">★ Select on NUC</button>
+          <span class="tag acc" id="selTag" style="display:none"></span>
+          <div class="grow"></div>
+          <span class="mut ctl">Loops</span><input id="loops" type="number" min="1" value="1" style="width:70px" class="ctl">
+          <label class="ctl row" style="gap:6px;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:9px" title="repeat until Stop / E-STOP"><input type="checkbox" id="loopInf" style="width:18px;height:18px;accent-color:var(--acc)"> ∞ Forever</label>
+          <button class="btn ok ctl" id="pRun">▶ Run</button>
+          <button class="btn ctl" id="pStep" title="run the selected step only">⏭ Step</button>
+          <button class="btn bad ctl" id="pStop">■ Stop</button>
+        </div>
+        <div class="prog-bar"><i id="progBar"></i></div>
+        <div class="mut" style="font-size:12px;margin-top:6px" id="runMsg">idle</div>
+      </div>
+      <div class="grid prog">
+        <div class="grid" style="align-content:start">
+        <div class="card v3card" style="min-height:280px"><h3>Robot</h3><div class="v3slot" data-slot="program"></div></div>
+        <div class="card">
+          <h2>Taught points <div class="grow"></div><button class="btn sm pri ctl" id="teachBtn">◉ Teach current pose</button></h2>
+          <div class="scroll"><table><thead><tr><th>Point</th><th>J1…J6 (deg)</th><th></th></tr></thead><tbody id="ptBody"></tbody></table></div>
+        </div>
+        </div>
+        <div class="card">
+          <h2>Steps <div class="grow"></div>
+            <span class="ctl row" style="gap:6px">
+              <select id="addPt"></select>
+              <button class="btn sm" id="addPtp">+ MOVE PTP</button>
+              <button class="btn sm" id="addFree" title="collision-avoiding planned path">+ MOVE FREE</button>
+              <button class="btn sm" id="addWait">+ WAIT</button>
+              <button class="btn sm" id="addHome">+ HOME</button>
+              <button class="btn sm" id="addZero">+ ZERO</button>
+            </span></h2>
+          <div class="scroll"><table><thead><tr><th>#</th><th>Instruction</th><th>Target</th><th>Speed / time</th><th></th></tr></thead><tbody id="stBody"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================== ERRORS -->
+    <section class="page" id="p-errors">
+      <div class="grid kpis" style="margin-bottom:14px">
+        <div class="card kpi" style="--glow:rgba(239,68,68,.2)"><h3>Last 24 h</h3><div class="v mono" id="eWin">—</div><div class="s">errors and warnings</div></div>
+        <div class="card kpi"><h3>Today</h3><div class="v mono" id="eToday">—</div><div class="s">since 00:00</div></div>
+        <div class="card kpi" style="--glow:rgba(245,165,36,.2)"><h3>Frequency</h3><div class="v mono" id="eRate">—</div><div class="s">per hour</div></div>
+        <div class="card kpi" style="--glow:rgba(167,139,250,.2)"><h3>Most frequent</h3><div class="v" id="eTop" style="font-size:16px">—</div><div class="s" id="eTopS">&nbsp;</div></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px">
+        <div class="card"><h3>Frequency by error type</h3><div class="bars" id="eBars"></div></div>
+        <div class="card"><h3>Per hour · last 24 h</h3><div class="hist" id="eHist"></div>
+          <div class="row mut" style="justify-content:space-between;font-size:11px;margin-top:4px"><span>−24 h</span><span>−12 h</span><span>now</span></div>
+          <h3 style="margin-top:14px">By joint</h3><div class="bars" id="eJoint"></div></div>
+      </div>
+      <div class="card">
+        <h2>Event log <div class="grow"></div><input id="eFilter" placeholder="filter…" style="width:180px"><button class="btn sm" id="eCsv">⤓ CSV</button></h2>
+        <div class="scroll" style="max-height:420px"><table><thead><tr><th>Time</th><th>Type</th><th>Joint</th><th>Code</th><th>Description</th></tr></thead><tbody id="eBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- =================== API / INTERFACE DOC -->
+    <section class="page" id="p-api"><div class="card doc" id="docBody"><span class="mut">loading…</span></div></section>
+
+    <!-- =================== CONNECTION -->
+    <section class="page" id="p-conn">
+      <div class="card" style="margin-bottom:14px">
+        <h3>Signal path</h3>
+        <div class="flow">
+          <div class="node" id="nBrowser"><div class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>This screen<div class="mut mono" id="lBrowser" style="font-size:11.5px">—</div></div>
+          <div class="wire" id="w1"></div>
+          <div class="node" id="nNuc"><div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg></div>NUC · web<div class="mut mono" id="lNuc" style="font-size:11.5px">—</div></div>
+          <div class="wire" id="w2"></div>
+          <div class="node" id="nApi"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8M12 8v8"/></svg></div>Robot API<div class="mut mono" id="lApi" style="font-size:11.5px">—</div></div>
+          <div class="wire" id="w3"></div>
+          <div class="node" id="nDrv"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h16v10H4z"/><path d="M8 7V4M16 7V4M8 20v-3M16 20v-3"/></svg></div>Drives · CAN<div class="mut mono" id="lDrv" style="font-size:11.5px">—</div></div>
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns:2fr 1fr">
+        <div class="card"><h3>Drives</h3>
+          <table><thead><tr><th>Joint</th><th>Link</th><th>Power</th><th>State</th><th>Alarm</th><th>Temp</th></tr></thead><tbody id="dBody"></tbody></table></div>
+        <div class="grid" style="align-content:start"><div class="card"><h3>Communication rates</h3><div id="rates"></div></div>
+        <div class="card"><h3>Robot services</h3><div id="svc"></div></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* ============================================================ helpers */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const COL=["#2dd4ee","#f5a524","#a78bfa","#22c55e","#f472b6","#facc15"];
+const fmt=(v,d=1)=>v==null||!isFinite(v)?"—":(+v).toFixed(d);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tstr=t=>{const d=new Date(t*1000);return d.toLocaleDateString(undefined,{day:"2-digit",month:"short"})+" "+d.toLocaleTimeString()};
+function toast(msg,kind=""){const e=document.createElement("div");e.className="toast "+kind;e.textContent=msg;$("#toasts").append(e);
+  setTimeout(()=>{e.style.transition="opacity .4s";e.style.opacity=0;setTimeout(()=>e.remove(),400)},kind==="bad"?6000:3200)}
+const store={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}}};
+
+/* ============================================================ API (real NUC or built-in demo) */
+const API={demo:false,token:store.get("ferro_tok"),info:null,
+  async get(p){if(this.demo)return Demo.get(p);const r=await fetch(p+(p.includes("?")?"&":"?")+"token="+encodeURIComponent(this.token||""));
+    if(r.status===401){logout();throw new Error("login required")}return r.json()},
+  async post(p,b={}){if(this.demo)return Demo.post(p,b);
+    const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json","X-Token":this.token||""},body:JSON.stringify(b)});
+    const j=await r.json().catch(()=>({ok:false,msg:"bad reply"}));if(r.status===401)logout();return Object.assign({status:r.status},j)}};
+
+/* ---------- demo backend: lets the page run without a robot (preview / training) */
+const Demo={t0:performance.now()/1000,q:[0,-20,45,0,30,0],tgt:null,v:[0,0,0,0,0,0],en:true,fault:false,
+  progs:{Demo_PickPlace:{name:"Demo_PickPlace",points:{P1:[0,-20,45,0,30,0],P2:[35,-5,60,0,25,10],P3:[-30,-10,50,0,35,-15]},
+    steps:[{type:"ptp",point:"P1",speed:.2},{type:"ptp",point:"P2",speed:.2},{type:"wait",s:1},{type:"free",point:"P3",speed:.15},{type:"home",speed:.2}]}},
+  run:{running:false,name:"",step:-1,loop:0,loops:0,msg:"idle"},queue:[],events:[],last:{t:0,ok:true,msg:""},recs:{},cur:null,
+  init(){const now=Date.now()/1000;const K=[["DRIVE FAULT","J3",0x7500,"A.75 encoder communication"],["COMM LOST","J5",0,"drive does not answer"],
+      ["WARNING",null,0,"near singularity (wrist)"],["DRIVE FAULT","J2",0x8611,"A.86 following error"],["COMMAND",null,0,"jog J1 failed: target outside soft limit"]];
+    for(let i=0;i<46;i++){const k=K[Math.floor(Math.pow(Math.random(),1.7)*K.length)];this.events.push({t:now-Math.random()*86400*1.3,kind:k[0],joint:k[1],code:k[2],text:k[3],level:k[0]==="WARNING"?"warn":"error"})}
+    this.events.sort((a,b)=>a.t-b.t);
+    setInterval(()=>this.tick(),50)},
+  tick(){const dt=.05;let goal=this.tgt;
+    if(!goal&&this.queue.length){const s=this.queue[0];if(s.wait!=null){s.wait-=dt;if(s.wait<=0)this.queue.shift()}else{this.tgt=goal=s.q;this.spd=s.spd}}
+    for(let i=0;i<6;i++){let v=0;if(goal&&this.en){const e=goal[i]-this.q[i];v=Math.max(-90*this.spd*2,Math.min(90*this.spd*2,e*3))}
+      this.v[i]=this.v[i]*.7+v*.3;this.q[i]+=this.v[i]*dt}
+    if(goal&&goal.every((g,i)=>Math.abs(g-this.q[i])<.05)){this.tgt=null;if(this.queue.length&&this.queue[0].q)this.queue.shift();this.done&&this.done()}},
+  state(){const now=Date.now()/1000;const acc=this.v.map((v,i)=>(v-(this.pv?.[i]??v))/.05);this.pv=[...this.v];
+    const r=this.run;if(r.running){r.step=r.base+(r.total-this.queue.length);r.msg="step "+(r.step+1)+" / "+r.n;if(!this.queue.length&&!this.tgt){r.running=false;r.msg="done"}}
+    const N=a=>a.map(x=>+x.toFixed(3));
+    return{t:now,uptime:Math.round(now-this.t0),mode:"demo",ready:this.en,moving:!!this.tgt,enabled:this.en,fault:this.fault,message:this.fault?"J3 fault":"",
+      joints:["J1","J2","J3","J4","J5","J6"],pos:N(this.q),vel:N(this.v),acc:N(acc),
+      tcp:(()=>{const r=Math.PI/180,a=this.q[1]*r,b=(this.q[1]+this.q[2])*r,reach=595*Math.sin(a)+571.5*Math.sin(b),R=reach+131.5;
+        return[+(R*Math.cos(this.q[0]*r)).toFixed(2),+(R*Math.sin(this.q[0]*r)).toFixed(2),+(162.65+595*Math.cos(a)+571.5*Math.cos(b)+115).toFixed(2),this.q[5],-this.q[4],this.q[0]]})(),
+      eff:this.q.map((q,i)=>+([0,1,1,0,0,0][i]*(i===1?60:35)*Math.sin((this.q[1]+(i===2?this.q[2]:0))*Math.PI/180)+acc[i]*0.05+(Math.random()-.5)*.6).toFixed(2)),
+      drives:[1,2,3,4,5,6].map(i=>({joint:"joint_"+i,online:true,enabled:this.en,fault:this.fault&&i===3,state:this.en?"Operation enabled":"Switch on disabled",
+        alarm:this.fault&&i===3?"0x7500 A.75 encoder communication":"",temp:31+i*1.7+Math.sin(now/60+i)})),
+      links:{api:{ok:true,age:.05},driver:{ok:true,age:.04},joint_states:{ok:true,age:.05},services:{enable:true,disable:true,fault_reset:true,stop:true,estop:true,move_joints:true,move_named:true}},
+      loop_hz:100+Math.sin(now)*1.5,rates:{can_feedback:100+Math.sin(now)*1.5,joint_states:100,ferro_state:20,drive_states:10},
+      rec:this.cur?{on:true,name:this.cur.n,n:this.cur.t.length,dur:now-this.cur.t0}:{on:false,name:"",n:0,dur:0},run:{...r},last_cmd:this.last,errors_24h:this.events.filter(e=>e.t>now-86400).length,role:"operator",has_control:true}},
+  move(q,spd){this.queue=[{q,spd:spd||.2}]},
+  async get(p){if(p.startsWith("/api/info"))return{name:"FERRO Cobot",control:true,viewer_pin:false,rate:20,max_speed:.25,max_jog:10};
+    if(p.startsWith("/api/errors"))return this.errors();
+    if(p.startsWith("/api/recs"))return{recs:Object.keys(this.recs).map(n=>({name:n,mtime:this.recs[n].m,kb:Math.round(this.recs[n].t.length*0.2)}))};
+    if(p.startsWith("/api/rec?")){const n=new URLSearchParams(p.split("?")[1]).get("name");const r=this.recs[n];return{name:n,step:1,t:r.t,pos:r.pos,vel:r.vel,acc:r.acc,tq:r.tq}}
+    if(p.startsWith("/api/programs"))return{programs:Object.keys(this.progs).map(n=>({name:n}))};
+    if(p.startsWith("/api/program")){const n=new URLSearchParams(p.split("?")[1]).get("name");return JSON.parse(JSON.stringify(this.progs[n]))}
+    return this.state()},
+  async post(p,b){const ok=(m)=>{this.last={t:Date.now()/1000,ok:true,msg:m};return{ok:true,msg:m}};
+    if(p==="/api/login")return{token:"demo",role:b.role};
+    if(p==="/api/teach")return{ok:true,joints_deg:this.q.map(x=>+x.toFixed(3))};
+    if(p==="/api/jog"){if(!this.en)return{ok:false,msg:"drives disabled"};const q=[...(this.tgt||this.q)];q[b.joint]+=b.dir*b.step;this.move(q,b.speed);
+      await new Promise(r=>this.done=r);return ok("jog J"+(b.joint+1))}
+    if(p==="/api/jog_tcp"){if(!this.en)return{ok:false,msg:"drives disabled"};const q=[...(this.tgt||this.q)],k={x:1,y:0,z:2,rx:3,ry:4,rz:5}[b.axis];q[k]+=b.dir*Math.min(b.step,10)*.5;this.move(q,b.speed);
+      await new Promise(r=>this.done=r);return ok("TCP "+b.axis+" (demo: joint approximation)")}
+    if(p==="/api/goto_pose")return{ok:false,msg:"demo: TCP pose moves need the robot (MoveIt IK)"};
+    if(p==="/api/home"){this.move([0,0,0,0,0,0],b.speed);return ok("home")}
+    if(p==="/api/goto"){this.move(b.joints_deg,b.speed);return ok("move")}
+    if(p.startsWith("/api/cmd/")){const c=p.split("/").pop();if(c==="enable")this.en=!this.fault;if(c==="disable"||c==="estop")this.en=false;
+      if(c==="fault_reset")this.fault=false;if(c==="stop"||c==="estop"){this.queue=[];this.tgt=null;this.run.running=false;this.run.msg="stopped"}return ok(c)}
+    if(p==="/api/program/save"){this.progs[b.name]=JSON.parse(JSON.stringify(b));return{ok:true,program:b}}
+    if(p==="/api/program/delete"){delete this.progs[b.name];return ok("deleted")}
+    if(p==="/api/program/run"){const P=this.progs[b.name];if(!P)return{ok:false,msg:"save first"};let st=P.steps.slice(b.start||0);if(b.single)st=st.slice(0,1);
+      const one=st.map(s=>s.type==="wait"?{wait:s.s}:{q:s.type==="home"?[0,0,0,0,0,0]:P.points[s.point],spd:s.speed});
+      this.queue=[];const L=b.single?1:(+b.loops===0?200:Math.max(1,+b.loops||1));for(let i=0;i<L;i++)this.queue.push(...one.map(o=>({...o})));
+      this.run={running:true,name:b.name,step:b.start||0,loop:1,loops:L,msg:"running",base:b.start||0,total:this.queue.length,n:P.steps.length};return ok("started")}
+    if(p==="/api/program/stop")return this.post("/api/cmd/stop",{});
+    if(p==="/api/rec/start"){const n=b.name||"rec_demo_"+Object.keys(this.recs).length;this.cur={n,t0:Date.now()/1000,t:[],pos:[[],[],[],[],[],[]],vel:[[],[],[],[],[],[]],acc:[[],[],[],[],[],[]],tq:[[],[],[],[],[],[]]};
+      this.recT=setInterval(()=>{const s=this.state(),c=this.cur;c.t.push(+(s.t-c.t0).toFixed(3));for(let i=0;i<6;i++){c.pos[i].push(s.pos[i]);c.vel[i].push(s.vel[i]);c.acc[i].push(s.acc[i]);c.tq[i].push(s.eff[i])}},50);return ok("recording "+n)}
+    if(p==="/api/rec/stop"){clearInterval(this.recT);const c=this.cur;this.recs[c.n]={...c,m:Date.now()/1000};this.cur=null;return ok("saved "+c.n)}
+    if(p==="/api/rec/delete"){delete this.recs[b.name];return ok("deleted")}
+    return ok("ok")},
+  errors(){const now=Date.now()/1000,H=24,rec=this.events.filter(e=>e.t>now-H*3600),bt={},bj={},hist=Array(H).fill(0);
+    for(const e of rec){const k=(e.kind+" "+(e.code?"0x"+e.code.toString(16).toUpperCase().padStart(4,"0"):"")).trim();
+      bt[k]=bt[k]||{key:k,count:0,text:e.text,last:0};bt[k].count++;bt[k].last=Math.max(bt[k].last,e.t);bj[e.joint||"system"]=(bj[e.joint||"system"]||0)+1;
+      const i=Math.floor((now-e.t)/3600);if(i<H)hist[H-1-i]++}
+    const d0=new Date();d0.setHours(0,0,0,0);
+    return{total:this.events.length,window:rec.length,today:this.events.filter(e=>e.t>=d0/1000).length,per_hour:+(rec.length/24).toFixed(2),
+      by_type:Object.values(bt).sort((a,b)=>b.count-a.count),by_joint:bj,hist,events:[...this.events].reverse()}}};
+
+/* ============================================================ login */
+let role="viewer",pin="";
+function buildPad(){const p=$("#pad");p.innerHTML="";["1","2","3","4","5","6","7","8","9","⌫","0","✓"].forEach(k=>{const b=document.createElement("button");b.textContent=k;b.type="button";
+  b.onclick=()=>{const i=$("#pinIn");if(k==="⌫")i.value=i.value.slice(0,-1);else if(k==="✓")return doLogin();else i.value+=k;i.focus()};p.append(b)})}
+function needPin(){return role==="operator"||(API.info&&API.info.viewer_pin)}
+$$("#roleSeg button").forEach(b=>b.onclick=()=>{$$("#roleSeg button").forEach(x=>x.classList.toggle("on",x===b));role=b.dataset.r;$("#pinIn").value="";
+  $("#pinArea").style.display=needPin()?"":"none"});
+async function doLogin(){pin=$("#pinIn").value;const r=await API.post("/api/login",{pin,role});
+  if(!r.token){$("#login .box").classList.remove("shake");void $("#login .box").offsetWidth;$("#login .box").classList.add("shake");$("#lgMsg").textContent=r.error||"login failed";$("#pinIn").value="";return}
+  API.token=r.token;store.set("ferro_tok",r.token);store.set("ferro_role",r.role);start(r.role)}
+$("#loginBtn").onclick=doLogin;
+$("#pinIn").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin()});
+function logout(){API.post("/api/logout").catch(()=>{});store.set("ferro_tok",null);if(es)es.close();location.reload()}
+$("#logout").onclick=logout;
+
+/* ============================================================ navigation */
+let page="overview";
+$$("#nav button").forEach(b=>b.onclick=()=>{page=b.dataset.p;$$("#nav button").forEach(x=>x.classList.toggle("on",x===b));
+  $$(".page").forEach(p=>p.classList.toggle("on",p.id==="p-"+page));if(page==="errors")loadErrors();if(page==="program")loadProgList();if(page==="graphs")loadRecs();if(page==="api")loadDoc();V3.mount(page);resizeCharts()});
+
+/* ============================================================ data buffers */
+const BUF=1500; const LIVE={T:[],P:[[],[],[],[],[],[]],V:[[],[],[],[],[],[]],A:[[],[],[],[],[],[]],E:[[],[],[],[],[],[]]};
+let T=LIVE.T,P=LIVE.P,V=LIVE.V,A=LIVE.A,E=LIVE.E,playback=null;
+let S=null,paused=false,winS=30,vis=[1,1,1,1,1,1],lastRx=0,rxN=0,rxRate=0;
+function push(s){if(!s.pos||!s.pos.length)return;const L=LIVE;L.T.push(s.t);for(let i=0;i<6;i++){L.P[i].push(s.pos[i]);L.V[i].push(s.vel[i]);L.A[i].push(s.acc[i]);L.E[i].push(s.eff?s.eff[i]:null)}
+  if(L.T.length>BUF){L.T.shift();for(let i=0;i<6;i++){L.P[i].shift();L.V[i].shift();L.A[i].shift();L.E[i].shift()}}}
+
+/* ============================================================ chart (canvas, no libraries) */
+class Chart{constructor(c){this.c=c;this.x=c.getContext("2d");this.ymin=-1;this.ymax=1}
+  size(){const r=this.c.getBoundingClientRect(),d=devicePixelRatio||1;if(!r.width)return false;if(this.c.width!==Math.round(r.width*d)){this.c.width=r.width*d;this.c.height=r.height*d}this.d=d;this.w=r.width;this.h=r.height;return true}
+  draw(series,win,now){if(!this.size())return;const x=this.x,d=this.d,W=this.w,H=this.h,L=46,R=8,TT=8,B=20;x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);
+    const t0=now-win;let lo=Infinity,hi=-Infinity;series.forEach((s,k)=>{if(!vis[k])return;for(let i=T.length-1;i>=0&&T[i]>=t0;i--){const v=s[i];if(v==null)continue;if(v<lo)lo=v;if(v>hi)hi=v}});
+    if(!isFinite(lo)){lo=-1;hi=1}if(hi-lo<1e-3){hi+=.5;lo-=.5}const pad=(hi-lo)*.12;lo-=pad;hi+=pad;
+    this.ymin+=(lo-this.ymin)*.2;this.ymax+=(hi-this.ymax)*.2;const y0=this.ymin,y1=this.ymax;
+    const X=t=>L+(t-t0)/win*(W-L-R),Y=v=>TT+(1-(v-y0)/(y1-y0))*(H-TT-B);
+    x.font="11px Segoe UI,Roboto,sans-serif";x.fillStyle="#7f93a8";x.strokeStyle="rgba(34,48,65,.8)";x.lineWidth=1;
+    const step=niceStep((y1-y0)/4);for(let v=Math.ceil(y0/step)*step;v<=y1;v+=step){const yy=Math.round(Y(v))+.5;x.beginPath();x.moveTo(L,yy);x.lineTo(W-R,yy);x.stroke();x.fillText(fmtAxis(v),4,yy+4)}
+    for(let k=0;k<=5;k++){const s=win*k/5,xx=Math.round(X(now-s))+.5;x.beginPath();x.moveTo(xx,TT);x.lineTo(xx,H-B);x.stroke();
+      const lab=playback?(now-s-T[0]).toFixed(win<20?1:0)+"s":(s?"-"+(win<20?s.toFixed(0):Math.round(s))+"s":"now");x.fillText(lab,xx-(k?14:24),H-5)}
+    if(y0<0&&y1>0){x.strokeStyle="rgba(127,147,168,.45)";x.beginPath();x.moveTo(L,Y(0));x.lineTo(W-R,Y(0));x.stroke()}
+    series.forEach((s,k)=>{if(!vis[k])return;x.strokeStyle=COL[k];x.lineWidth=1.8;x.lineJoin="round";x.beginPath();let st=false;
+      for(let i=0;i<T.length;i++){if(T[i]<t0-.2||s[i]==null)continue;const px=X(T[i]),py=Y(s[i]);st?x.lineTo(px,py):x.moveTo(px,py);st=true}x.stroke();
+      if(st){const i=T.length-1;if(s[i]!=null){x.fillStyle=COL[k];x.beginPath();x.arc(X(T[i]),Y(s[i]),3,0,7);x.fill()}}})}}
+function niceStep(r){const p=Math.pow(10,Math.floor(Math.log10(r||1))),n=r/p;return(n<1.5?1:n<3.5?2:n<7.5?5:10)*p}
+function fmtAxis(v){return Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=10?v.toFixed(0):v.toFixed(1)}
+const charts={pos:new Chart($("#cPos")),vel:new Chart($("#cVel")),acc:new Chart($("#cAcc")),tq:new Chart($("#cTq")),ov:new Chart($("#cOv"))};
+function resizeCharts(){Object.values(charts).forEach(c=>c.size())}
+addEventListener("resize",resizeCharts);
+let drawNow=0;
+function frame(){let win=winS;
+  if(playback){const dur=Math.max(1,T[T.length-1]-T[0]);win=winS==="all"?dur:Math.min(winS,dur);drawNow=T[0]+win+(+$("#scrub").value/1000)*(dur-win)}
+  else{if(winS==="all")win=T.length?Math.max(5,T[T.length-1]-T[0]):30;if(!paused&&T.length)drawNow=T[T.length-1]+(Date.now()/1000-lastRx)}
+  if(page==="graphs"){charts.pos.draw(P,win,drawNow);charts.vel.draw(V,win,drawNow);charts.acc.draw(A,win,drawNow);if(role==="operator")charts.tq.draw(E,win,drawNow)}
+  if(page==="overview"&&!playback)charts.ov.draw(V,20,drawNow);
+  animGauges();requestAnimationFrame(frame)}
+
+/* legend & controls */
+["J1","J2","J3","J4","J5","J6"].forEach((n,k)=>{const b=document.createElement("button");b.style.setProperty("--c",COL[k]);b.innerHTML="<i></i>"+n;
+  b.onclick=()=>{vis[k]=vis[k]?0:1;b.classList.toggle("off",!vis[k])};$("#legend").append(b)});
+$$("#winSeg button").forEach(b=>b.onclick=()=>{winS=b.dataset.w==="all"?"all":+b.dataset.w;$$("#winSeg button").forEach(x=>x.classList.toggle("on",x===b))});
+$("#pauseBtn").onclick=()=>{paused=!paused;$("#pauseBtn").textContent=paused?"▶ Live":"❚❚ Pause"};
+$("#csvBtn").onclick=()=>{const op=role==="operator";let c="time_s,"+[0,1,2,3,4,5].map(i=>`J${i+1}_pos_deg,J${i+1}_vel_dps,J${i+1}_acc_dps2`+(op?`,J${i+1}_torque_Nm`:"")).join(",")+"\n";
+  for(let i=0;i<T.length;i++)c+=(T[i]-T[0]).toFixed(3)+","+[0,1,2,3,4,5].map(k=>[P[k][i],V[k][i],A[k][i]].concat(op?[E[k][i]??""]:[]).join(",")).join(",")+"\n";download("ferro_motion.csv",c)};
+function download(n,t){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+
+/* ============================================================ recorder (operator only, runs on the NUC) */
+function updRec(r){if(!r)return;const b=$("#recBtn");b.textContent=r.on?"■ Stop recording":"● Record";b.classList.toggle("bad",!r.on);
+  $("#recInfo").innerHTML=r.on?`<span style="color:var(--bad)">● REC</span> ${esc(r.name)} · ${fmtUp(Math.round(r.dur))} · ${r.n} samples`:"";
+  if(prevRecOn&&!r.on)loadRecs(r.name);prevRecOn=r.on}
+let prevRecOn=false;
+async function loadRecs(sel){if(role!=="operator")return;const r=await API.get("/api/recs");const S=$("#recSel"),cur=sel||S.value;
+  S.innerHTML=r.recs.length?r.recs.map(x=>`<option value="${esc(x.name)}">${esc(x.name)} · ${new Date(x.mtime*1000).toLocaleString()} · ${x.kb} kB</option>`).join(""):'<option value="">no recordings yet</option>';if(cur)S.value=cur}
+$("#recBtn").onclick=async()=>{const on=S&&S.rec&&S.rec.on;const r=await API.post(on?"/api/rec/stop":"/api/rec/start",{name:$("#recName").value.trim()});
+  toast((r.ok?(on?"■ ":"● "):"✗ ")+(r.msg||""),r.ok?"ok":"bad");if(on)setTimeout(()=>loadRecs(S.rec&&S.rec.name),400)};
+$("#recOpen").onclick=async()=>{const n=$("#recSel").value;if(!n)return;const d=await API.get("/api/rec?name="+encodeURIComponent(n));
+  if(!d.t||!d.t.length)return toast("empty recording","bad");playback=d;T=d.t;P=d.pos;V=d.vel;A=d.acc;E=d.tq||[[],[],[],[],[],[]];winS="all";$$("#winSeg button").forEach(x=>x.classList.toggle("on",x.dataset.w==="all"));
+  $("#scrub").value=1000;$("#scrubRow").style.display="";$("#recLive").style.display="";$("#recView").textContent="viewing "+n+" · "+fmt(d.t[d.t.length-1],1)+" s"+(d.step>1?" (every "+d.step+". sample)":"");
+  Object.values(charts).forEach(c=>{c.ymin=-1;c.ymax=1})};
+$("#recLive").onclick=()=>{playback=null;T=LIVE.T;P=LIVE.P;V=LIVE.V;A=LIVE.A;E=LIVE.E;winS=30;$$("#winSeg button").forEach(x=>x.classList.toggle("on",x.dataset.w==="30"));
+  $("#scrubRow").style.display="none";$("#recLive").style.display="none";$("#recView").textContent=""};
+$("#recCsv").onclick=()=>{const n=$("#recSel").value;if(!n)return;if(API.demo)return toast("CSV export works on the NUC","bad");
+  const a=document.createElement("a");a.href="/api/rec/csv?name="+encodeURIComponent(n)+"&token="+encodeURIComponent(API.token);a.download=n+".csv";a.click()};
+$("#recDel").onclick=async()=>{const n=$("#recSel").value;if(!n||!confirm("Delete recording "+n+"?"))return;const r=await API.post("/api/rec/delete",{name:n});toast(r.msg||"",r.ok?"ok":"bad");loadRecs("")};
+
+/* ============================================================ gauges (animated) */
+const G=[];
+function buildGauges(){const box=$("#gauges");box.innerHTML="";for(let k=0;k<6;k++){const c=document.createElement("div");c.className="card gauge";
+  c.innerHTML=`<span class="name" style="color:${COL[k]}">J${k+1}</span><span class="st tag">—</span>
+  <svg viewBox="0 0 200 130"><defs><linearGradient id="g${k}" x1="0" x2="1"><stop offset="0" stop-color="${COL[k]}" stop-opacity=".15"/><stop offset="1" stop-color="${COL[k]}"/></linearGradient></defs>
+   <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="#1b2633" stroke-width="13" stroke-linecap="round"/>
+   <path class="arc" d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="url(#g${k})" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+   ${[...Array(13)].map((_,i)=>{const a=Math.PI*(1-i/12),r1=64,r2=i%3?60:56;return`<line x1="${100+r1*Math.cos(a)}" y1="${110-r1*Math.sin(a)}" x2="${100+r2*Math.cos(a)}" y2="${110-r2*Math.sin(a)}" stroke="#3a4a5c" stroke-width="${i%3?1:2}"/>`}).join("")}
+   <g class="ndl"><line x1="100" y1="110" x2="100" y2="44" stroke="${COL[k]}" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="110" r="7" fill="#0e141b" stroke="${COL[k]}" stroke-width="3"/></g>
+   <text x="20" y="127" fill="#7f93a8" font-size="10" text-anchor="middle">-180</text><text x="180" y="127" fill="#7f93a8" font-size="10" text-anchor="middle">180</text></svg>
+  <div class="val mono">—</div><div class="sub"><span>vel <b class="mono v">—</b></span><span>acc <b class="mono a">—</b></span></div>
+  <div class="vbar" style="--c:${COL[k]}"><i></i></div>`;box.append(c);
+  G.push({el:c,cur:0,ndl:c.querySelector(".ndl"),arc:c.querySelector(".arc"),val:c.querySelector(".val"),v:c.querySelector(".v"),a:c.querySelector(".a"),bar:c.querySelector(".vbar i"),st:c.querySelector(".st")})}}
+function animGauges(){if(!S||!S.pos||page!=="overview")return;G.forEach((g,k)=>{const tgt=S.pos[k];if(tgt==null)return;g.cur+=(tgt-g.cur)*.25;
+  const c=Math.max(-180,Math.min(180,g.cur));g.ndl.setAttribute("transform",`rotate(${c/2} 100 110)`);g.arc.setAttribute("stroke-dasharray",`${(c+180)/3.6} 100`)})}
+function updGauges(s){G.forEach((g,k)=>{g.val.textContent=fmt(s.pos[k],2)+"°";g.v.textContent=fmt(s.vel[k],1);g.a.textContent=fmt(s.acc[k],0);
+  const v=Math.max(-1,Math.min(1,(s.vel[k]||0)/60));g.bar.style.left=v<0?(50+v*50)+"%":"50%";g.bar.style.width=Math.abs(v*50)+"%";
+  const d=(s.drives||[])[k];const[t,c]=!d?["no data",""]:d.fault?["FAULT","bad"]:!d.online?["OFFLINE","bad"]:d.enabled?["ON","ok"]:["OFF","warn"];
+  if(g.st.textContent!==t){g.st.textContent=t;g.st.className="st tag "+c}})}
+
+/* ============================================================ jog */
+let jogStep=2,held=null;
+$$("#stepSeg button").forEach(b=>b.onclick=()=>{jogStep=+b.dataset.s;$$("#stepSeg button").forEach(x=>x.classList.toggle("on",x===b))});
+$("#spd").oninput=()=>$("#spdV").textContent=$("#spd").value+" %";
+const spdVal=()=>+$("#spd").value/100*(API.info?.max_speed||.25);
+const JR=[];
+function buildJog(){const box=$("#jogRows");for(let k=0;k<6;k++){const r=document.createElement("div");r.className="jogrow";r.style.setProperty("--c",COL[k]);
+  r.innerHTML=`<b style="color:${COL[k]};font-size:16px">J${k+1}</b><button class="jbtn" data-d="-1">−</button><div><div class="track"><i></i></div><div class="row mut mono" style="justify-content:space-between;font-size:11px;margin-top:6px"><span>-180°</span><span>0</span><span>+180°</span></div></div><button class="jbtn" data-d="1">+</button><div class="mono" style="text-align:right;font-size:16px">—</div>`;
+  box.append(r);JR.push({dot:r.querySelector(".track i"),val:r.lastElementChild});
+  r.querySelectorAll(".jbtn").forEach(b=>{const go=e=>{e.preventDefault();if(held)return;held={k,d:+b.dataset.d,b};b.classList.add("held");try{b.setPointerCapture(e.pointerId)}catch(_){}jogLoop()};
+    const end=()=>{if(held&&held.b===b){held=null;b.classList.remove("held")}};
+    b.addEventListener("pointerdown",go);b.addEventListener("pointerup",end);b.addEventListener("pointercancel",end);b.addEventListener("lostpointercapture",end)})}}
+async function jogLoop(){while(held){const h=held;const r=h.axis?await API.post("/api/jog_tcp",{axis:h.axis,dir:h.d,step:h.axis.length>1?tcpDeg:tcpMm,frame:tcpFrame,linear:$("#tcpLin").checked,speed:spdVal()})
+    :await API.post("/api/jog",{joint:h.k,dir:h.d,step:jogStep,speed:spdVal()});
+  if(!r.ok){toast(r.msg||"jog refused","bad");if(held){held.b.classList.remove("held");held=null}break}}}
+function updJog(s){updTcp(s);JR.forEach((j,k)=>{const v=s.pos[k];if(v==null)return;j.dot.style.left=(Math.max(-180,Math.min(180,v))+180)/3.6+"%";j.val.textContent=fmt(v,2)+"°"});
+  const lines=[["Robot",s.fault?"FAULT":s.enabled?"ENABLED":"DISABLED"],["Ready",s.ready?"yes":"no"],["Moving",s.moving?"yes":"no"],["Mode",s.mode],["Message",s.message||"—"]];
+  $("#jogStatus").innerHTML=lines.map(([a,b])=>`<div><span class="mut">${a}</span> &nbsp;${esc(b)}</div>`).join("");
+  if(s.last_cmd&&s.last_cmd.t)$("#lastCmd").textContent=(s.last_cmd.ok?"✓ ":"✗ ")+s.last_cmd.msg}
+/* ---- jog modes: joint / TCP / go to */
+let tcpFrame="base",tcpMm=5,tcpDeg=2;
+$$("#jogMode button").forEach(b=>b.onclick=()=>{const m=b.dataset.m;$$("#jogMode button").forEach(x=>x.classList.toggle("on",x===b));
+  $$(".jm-joint").forEach(e=>e.style.display=m==="joint"?"":"none");$$(".jm-tcp").forEach(e=>e.style.display=m==="tcp"?"":"none");
+  $$(".jm-goto").forEach(e=>e.style.display=m==="goto"?"":"none");if(m==="goto"){if(!$("#gj0").value)$("#gjCur").click();if(!$("#gp0").value)$("#gpCur").click()}});
+$$("#frameSeg button").forEach(b=>b.onclick=()=>{tcpFrame=b.dataset.f;$$("#frameSeg button").forEach(x=>x.classList.toggle("on",x===b))});
+$$("#mmSeg button").forEach(b=>b.onclick=()=>{tcpMm=+b.dataset.s;$$("#mmSeg button").forEach(x=>x.classList.toggle("on",x===b))});
+$$("#degSeg button").forEach(b=>b.onclick=()=>{tcpDeg=+b.dataset.s;$$("#degSeg button").forEach(x=>x.classList.toggle("on",x===b))});
+const TCPAX=[["x","X","mm"],["y","Y","mm"],["z","Z","mm"],["rx","Roll","°"],["ry","Pitch","°"],["rz","Yaw","°"]],TR=[];
+function buildTcp(){const box=$("#tcpRows");TCPAX.forEach(([ax,lab,u],i)=>{const r=document.createElement("div");r.className="tcprow";
+  r.innerHTML=`<b style="font-size:15px;color:${COL[i]}">${lab}</b><button class="jbtn" data-d="-1">−</button><div class="v mono">—</div><button class="jbtn" data-d="1">+</button>`;box.append(r);TR.push(r.querySelector(".v"));
+  r.querySelectorAll(".jbtn").forEach(b=>{const go=e=>{e.preventDefault();if(held)return;held={axis:ax,d:+b.dataset.d,b};b.classList.add("held");try{b.setPointerCapture(e.pointerId)}catch(_){}jogLoop()};
+    const end=()=>{if(held&&held.b===b){held=null;b.classList.remove("held")}};
+    b.addEventListener("pointerdown",go);b.addEventListener("pointerup",end);b.addEventListener("pointercancel",end);b.addEventListener("lostpointercapture",end)})});
+  $("#gjIn").innerHTML=[1,2,3,4,5,6].map(j=>`<label>J${j}<input type="number" step="0.1" id="gj${j-1}"></label>`).join("");
+  $("#gpIn").innerHTML=TCPAX.map(([a,l,u],i)=>`<label>${l} (${u})<input type="number" step="0.1" id="gp${i}"></label>`).join("")}
+function updTcp(s){const t=s.tcp;TR.forEach((e,i)=>{e.textContent=t?fmt(t[i],i<3?1:2)+(i<3?" mm":"°"):"—"})}
+$("#gjCur").onclick=()=>{if(!S||!S.pos)return;S.pos.forEach((v,i)=>$("#gj"+i).value=fmt(v,2))};
+$("#gpCur").onclick=()=>{if(!S||!S.tcp)return toast("no TCP pose from the robot yet","bad");S.tcp.forEach((v,i)=>$("#gp"+i).value=fmt(v,2))};
+$("#gjGo").onclick=async()=>{const q=[0,1,2,3,4,5].map(i=>+$("#gj"+i).value);if(q.some(v=>!isFinite(v)))return toast("fill all 6 joint angles","bad");
+  toast("moving to joint angles…");const r=await API.post("/api/goto",{joints_deg:q,speed:spdVal(),planner:"ptp"});toast((r.ok?"✓ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad")};
+$("#gpGo").onclick=async()=>{const v=[0,1,2,3,4,5].map(i=>+$("#gp"+i).value);if(v.some(x=>!isFinite(x)))return toast("fill X Y Z and Roll Pitch Yaw","bad");
+  toast("moving TCP…");const r=await API.post("/api/goto_pose",{xyz_mm:v.slice(0,3),rpy_deg:v.slice(3),linear:$("#gpLin").checked,speed:spdVal()});toast((r.ok?"✓ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad")};
+async function cmd(c){const r=await API.post("/api/cmd/"+c);toast((r.ok?"✓ ":"✗ ")+c.replace("_"," ")+(r.msg?": "+r.msg:""),r.ok?"ok":"bad")}
+$$("[data-cmd]").forEach(b=>b.onclick=()=>cmd(b.dataset.cmd));
+$("#estop").onclick=()=>cmd("estop");
+$("#homeBtn").onclick=async()=>{toast("moving home…");const r=await API.post("/api/home",{speed:spdVal()});toast((r.ok?"✓ ":"✗ ")+"home "+(r.msg||""),r.ok?"ok":"bad")};
+$("#ctlPill").onclick=async()=>{if(role!=="operator")return;const r=await API.post("/api/take_control");toast(r.msg||"",r.ok?"ok":"bad")};
+
+/* ============================================================ program / teach pendant */
+let prog={name:"",points:{},steps:[]},selStep=-1;
+async function loadProgList(sel){const r=await API.get("/api/programs");const s=$("#progSel");const cur=sel||s.value||prog.name;
+  s.innerHTML='<option value="">— select —</option>'+r.programs.map(p=>`<option>${esc(p.name)}</option>`).join("");if(cur)s.value=cur}
+$("#progSel").onchange=async()=>{const n=$("#progSel").value;if(!n)return;prog=await API.get("/api/program?name="+encodeURIComponent(n));
+  prog.points=prog.points||{};prog.steps=(prog.steps||[]).map(s=>({...s}));selStep=-1;$("#progName").value=prog.name;renderProg()};
+function nextPt(){let i=1;while(prog.points["P"+i])i++;return"P"+i}
+function renderProg(){const pts=Object.keys(prog.points);const ro=role!=="operator";
+  $("#ptBody").innerHTML=pts.length?pts.map(n=>`<tr><td><b class="mono">${esc(n)}</b></td><td class="mono" style="font-size:12px">${prog.points[n].map(v=>fmt(v,1)).join("  ")}</td>
+   <td style="white-space:nowrap" class="ctl"><button class="btn sm" data-go="${esc(n)}" title="move the robot to this point">Go</button> <button class="btn sm" data-tu="${esc(n)}" title="re-teach with the current pose">Touch-up</button> <button class="btn sm" data-dp="${esc(n)}">✕</button></td></tr>`).join("")
+   :'<tr><td colspan="3" class="mut">No points yet — jog the robot, then press “Teach current pose”.</td></tr>';
+  $("#addPt").innerHTML=pts.map(n=>`<option>${esc(n)}</option>`).join("");
+  $("#stBody").innerHTML=prog.steps.length?prog.steps.map((s,i)=>{const typ={ptp:["MOVE PTP","acc"],free:["MOVE FREE","acc"],wait:["WAIT","warn"],home:["HOME","ok"],zero:["ZERO","ok"]}[s.type]||[s.type,""];
+    const tgt=s.type==="ptp"||s.type==="free"?`<span class="mono">${esc(s.point)}</span>`:s.type==="home"?"home pose":s.type==="zero"?"all joints 0°":"—";
+    const par=s.type==="wait"?`<input type="number" min="0" step="0.1" value="${s.s}" data-ws="${i}" style="width:74px" ${ro?"disabled":""}> s`
+      :`<input type="number" min="1" max="100" value="${Math.round(Math.min(s.speed||.2,API.info?.max_speed||1)*100)}" max="${Math.round((API.info?.max_speed||1)*100)}" data-sp="${i}" style="width:64px" ${ro?"disabled":""}> %`;
+    return`<tr data-i="${i}" class="${i===selStep?"sel":""}"><td class="mono mut">${i+1}</td><td><span class="tag ${typ[1]} steptype">${typ[0]}</span></td><td>${tgt}</td><td>${par}</td>
+     <td style="white-space:nowrap" class="ctl"><button class="btn sm" data-up="${i}">▲</button> <button class="btn sm" data-dn="${i}">▼</button> <button class="btn sm" data-ds="${i}">✕</button></td></tr>`}).join("")
+   :'<tr><td colspan="5" class="mut">No steps. Add MOVE / WAIT / HOME instructions.</td></tr>'}
+$("#ptBody").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.go){toast("moving to "+b.dataset.go+"…");const r=await API.post("/api/goto",{joints_deg:prog.points[b.dataset.go],speed:spdVal()});toast((r.ok?"✓ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad")}
+  if(b.dataset.tu){const r=await API.post("/api/teach");if(r.ok){prog.points[b.dataset.tu]=r.joints_deg;renderProg();toast("✓ "+b.dataset.tu+" updated (save the program)","ok")}}
+  if(b.dataset.dp){const n=b.dataset.dp;if(prog.steps.some(s=>s.point===n))return toast(n+" is used by a step","bad");delete prog.points[n];renderProg()}};
+$("#stBody").onclick=e=>{const b=e.target.closest("button"),tr=e.target.closest("tr[data-i]");
+  if(!b){if(tr){selStep=+tr.dataset.i;renderProg()}return}
+  const sw=(i,j)=>{if(j<0||j>=prog.steps.length)return;[prog.steps[i],prog.steps[j]]=[prog.steps[j],prog.steps[i]];selStep=j};
+  if(b.dataset.up)sw(+b.dataset.up,+b.dataset.up-1);if(b.dataset.dn)sw(+b.dataset.dn,+b.dataset.dn+1);if(b.dataset.ds)prog.steps.splice(+b.dataset.ds,1);renderProg()};
+$("#stBody").onchange=e=>{const t=e.target;if(t.dataset.sp!=null)prog.steps[+t.dataset.sp].speed=Math.max(.01,Math.min(API.info?.max_speed||1,t.value/100));if(t.dataset.ws!=null)prog.steps[+t.dataset.ws].s=Math.max(0,+t.value)};
+function addStep(s){const at=selStep>=0?selStep+1:prog.steps.length;prog.steps.splice(at,0,s);selStep=at;renderProg()}
+$("#addPtp").onclick=()=>{const p=$("#addPt").value;if(!p)return toast("teach a point first","bad");addStep({type:"ptp",point:p,speed:Math.min(.2,API.info?.max_speed||.2)})};
+$("#addFree").onclick=()=>{const p=$("#addPt").value;if(!p)return toast("teach a point first","bad");addStep({type:"free",point:p,speed:Math.min(.2,API.info?.max_speed||.2)})};
+$("#addWait").onclick=()=>addStep({type:"wait",s:1});
+$("#addHome").onclick=()=>addStep({type:"home",speed:Math.min(.2,API.info?.max_speed||.2)});
+$("#addZero").onclick=()=>addStep({type:"zero",speed:Math.min(.2,API.info?.max_speed||.2)});
+$("#pSel").onclick=async()=>{if(!(await saveProg()))return;const r=await API.post("/api/program/select",{name:prog.name});toast((r.ok?"★ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad")};
+$$("[data-q]").forEach(b=>b.onclick=async()=>{const q=b.dataset.q,sp=+$("#qspd").value/100*(API.info?.max_speed||.25);toast("moving to "+q+"…");
+  const r=await API.post("/api/"+q,{speed:sp});toast((r.ok?"✓ ":"✗ ")+q+" "+(r.msg||""),r.ok?"ok":"bad")});
+$("#qspd").oninput=()=>$("#qspdV").textContent=$("#qspd").value+" %";
+$("#zeroBtn").onclick=async()=>{toast("moving to zero…");const r=await API.post("/api/zero",{speed:spdVal()});toast((r.ok?"✓ ":"✗ ")+"zero "+(r.msg||""),r.ok?"ok":"bad")};
+$("#teachBtn").onclick=async()=>{const r=await API.post("/api/teach");if(!r.ok)return toast(r.msg||"teach failed","bad");const n=nextPt();prog.points[n]=r.joints_deg;$("#addPt").value=n;renderProg();
+  $("#addPt").value=n;toast("◉ "+n+" taught","ok")};
+$("#pNew").onclick=()=>{prog={name:"",points:{},steps:[]};selStep=-1;$("#progName").value="";$("#progSel").value="";renderProg()};
+async function saveProg(){prog.name=$("#progName").value.trim();if(!/^[A-Za-z0-9_-]{1,40}$/.test(prog.name)){toast("name: letters, digits, _ and - only","bad");return false}
+  const r=await API.post("/api/program/save",prog);if(!r.ok){toast("✗ "+(r.msg||"save failed"),"bad");return false}toast("✓ saved "+prog.name,"ok");loadProgList(prog.name);return true}
+$("#pSave").onclick=saveProg;
+$("#pDel").onclick=async()=>{const n=$("#progSel").value;if(!n)return;if(!confirm("Delete program "+n+"?"))return;await API.post("/api/program/delete",{name:n});$("#pNew").onclick();loadProgList("")};
+async function runProg(single){if(!(await saveProg()))return;const r=await API.post("/api/program/run",{name:prog.name,loops:$("#loopInf").checked&&!single?0:Math.max(1,+$("#loops").value||1),start:single?Math.max(0,selStep):Math.max(0,selStep),single});
+  toast((r.ok?"▶ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad")}
+$("#pRun").onclick=()=>{selStep=selStep<0?0:selStep;runProg(false)};
+$("#pStep").onclick=()=>{if(selStep<0)selStep=0;runProg(true)};
+$("#loopInf").onchange=()=>{$("#loops").disabled=$("#loopInf").checked};
+$("#pStop").onclick=async()=>{const r=await API.post("/api/program/stop");toast("■ stop "+(r.msg||""),r.ok?"ok":"bad")};
+let lastRunStep=-2;
+function updRun(r){if(!r)return;$("#runMsg").textContent=(r.running?"▶ running ":"")+(r.name||"")+" · "+r.msg+(r.running&&r.loops!==1?"  ·  loop "+r.loop+(r.loops?" / "+r.loops:" (forever)"):"");
+  $("#kProg").textContent=r.running?r.name:"idle";$("#kProgS").textContent=r.running?r.msg:(r.msg||"");
+  const n=prog.steps.length||1;$("#progBar").style.width=r.running&&r.name===prog.name?((r.step+1)/n*100)+"%":"0%";
+  const st=r.running&&r.name===prog.name?r.step:-1;if(st!==lastRunStep){lastRunStep=st;$$("#stBody tr").forEach((tr,i)=>tr.classList.toggle("run",i===st))}}
+
+/* ============================================================ errors */
+let ERR=null;
+async function loadErrors(){ERR=await API.get("/api/errors?hours=24");$("#eWin").textContent=ERR.window;$("#eToday").textContent=ERR.today;$("#eRate").textContent=fmt(ERR.per_hour,2);
+  const top=ERR.by_type[0];$("#eTop").textContent=top?top.key:"none";$("#eTopS").textContent=top?top.count+"× · "+top.text:"";
+  const mx=Math.max(1,...ERR.by_type.map(b=>b.count));
+  $("#eBars").innerHTML=ERR.by_type.slice(0,8).map(b=>`<div class="b" title="${esc(b.text)}"><span>${esc(b.key)}<br><span class="mut" style="font-size:11px">${esc(b.text)}</span></span><div class="t"><i data-w="${b.count/mx*100}"></i></div><b class="mono">${b.count}</b></div>`).join("")||'<div class="mut">No errors in the last 24 h ✓</div>';
+  const jm=Math.max(1,...Object.values(ERR.by_joint));
+  $("#eJoint").innerHTML=Object.entries(ERR.by_joint).sort((a,b)=>b[1]-a[1]).map(([j,c])=>`<div class="b"><span>${esc(j.replace("joint_","J"))}</span><div class="t"><i data-w="${c/jm*100}"></i></div><b class="mono">${c}</b></div>`).join("")||'<div class="mut">—</div>';
+  const hm=Math.max(1,...ERR.hist);$("#eHist").innerHTML=ERR.hist.map((c,i)=>`<i style="height:0" data-h="${c/hm*100}" title="${24-i} h ago: ${c}"></i>`).join("");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{$$("#p-errors [data-w]").forEach(e=>e.style.width=e.dataset.w+"%");$$("#eHist i").forEach(e=>e.style.height=Math.max(2,e.dataset.h)+"%")}));
+  renderEvents();renderOvEvents()}
+function renderEvents(){if(!ERR)return;const f=$("#eFilter").value.toLowerCase();const rows=ERR.events.filter(e=>!f||JSON.stringify(e).toLowerCase().includes(f)).slice(0,300);
+  $("#eBody").innerHTML=rows.map(e=>`<tr><td class="mono" style="white-space:nowrap">${tstr(e.t)}</td><td><span class="tag ${e.level==="error"?"bad":e.level==="warn"?"warn":"acc"}">${esc(e.kind)}</span></td>
+   <td>${esc((e.joint||"").replace("joint_","J"))}</td><td class="mono">${e.code?"0x"+e.code.toString(16).toUpperCase().padStart(4,"0"):""}</td><td>${esc(e.text)}</td></tr>`).join("")||'<tr><td colspan="5" class="mut">No events</td></tr>'}
+function renderOvEvents(){if(!ERR)return;$("#ovEvents").innerHTML=ERR.events.slice(0,12).map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px">
+  <span class="tag ${e.level==="error"?"bad":e.level==="warn"?"warn":"acc"}">${esc(e.kind)}</span> ${esc((e.joint||"").replace("joint_","J"))}<div class="mut" style="font-size:11.5px">${tstr(e.t)} · ${esc(e.text)}</div></div>`).join("")||'<div class="mut">No events ✓</div>'}
+$("#eFilter").oninput=renderEvents;
+$("#eCsv").onclick=()=>{if(!ERR)return;download("ferro_events.csv","time,type,joint,code,level,description\n"+ERR.events.map(e=>[new Date(e.t*1000).toISOString(),e.kind,e.joint||"",e.code,e.level,'"'+String(e.text).replace(/"/g,'""')+'"'].join(",")).join("\n"))};
+
+/* ============================================================ connection */
+function setNode(id,ok,label){$(id).classList.toggle("down",!ok);$(id.replace("#n","#l")).textContent=label}
+function setWire(id,ok){$(id).className="wire "+(ok?"ok":"bad")}
+function updConn(s,live){const L=s.links||{};const nuc=live;const api=nuc&&L.api&&L.api.ok;const drv=nuc&&L.driver&&L.driver.ok;
+  setNode("#nBrowser",true,fmt(rxRate,0)+" msg/s");setNode("#nNuc",nuc,nuc?"up "+fmtUp(s.uptime):"no reply");
+  setNode("#nApi",api,api?"age "+fmt(L.api.age*1000,0)+" ms":(L.joint_states&&L.joint_states.ok?"joint_states only":"no data"));
+  setNode("#nDrv",drv,drv?fmt(s.loop_hz,0)+" Hz":"no data");setWire("#w1",nuc);setWire("#w2",api||(L.joint_states&&L.joint_states.ok));setWire("#w3",drv);
+  $("#dBody").innerHTML=(s.drives||[]).map(d=>`<tr><td><b>${esc(d.joint.replace("joint_","J"))}</b></td><td><span class="tag ${d.online?"ok":"bad"}">${d.online?"online":"offline"}</span></td>
+   <td><span class="tag ${d.enabled?"ok":"warn"}">${d.enabled?"enabled":"off"}</span></td><td class="mut">${esc(d.state)}</td><td>${d.fault?`<span class="tag bad">${esc(d.alarm||"fault")}</span>`:'<span class="mut">—</span>'}</td>
+   <td class="mono">${d.temp==null?"—":fmt(d.temp,1)+" °C"}</td></tr>`).join("")||'<tr><td colspan="6" class="mut">No drive data (driver not running, or simulation)</td></tr>';
+  const RT=s.rates||{},RN={can_feedback:"CAN feedback (/ferro_hw/joint_states)",joint_states:"Joint states (/joint_states)",ferro_state:"Robot API (/ferro/state)",drive_states:"Drive status (/ferro_driver/drive_states)"};
+  $("#rates").innerHTML=Object.keys(RN).map(k=>`<div class="row" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)"><span>${RN[k]}</span><b class="mono" style="color:${RT[k]?"var(--ok)":"var(--mut)"}">${RT[k]?fmt(RT[k],1)+" Hz":"—"}</b></div>`).join("")+
+   `<div class="row" style="justify-content:space-between;padding:5px 0"><span>Web page stream</span><b class="mono">${rxRate} Hz</b></div>`;
+  const sv=L.services||{};$("#svc").innerHTML=Object.keys(sv).map(k=>`<div class="row" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)"><span class="mono">${esc(k)}</span><span class="tag ${sv[k]?"ok":"bad"}">${sv[k]?"ready":"missing"}</span></div>`).join("")}
+function fmtUp(s){s=s||0;const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+"h "+m+"m":m+"m "+(s%60)+"s"}
+
+/* ============================================================ live stream */
+let es=null,pollT=null,lastErrFetch=0,lastHdr="";
+function onState(s){S=s;lastRx=Date.now()/1000;rxN++;push(s);
+  if(s.role){const ctl=s.role==="operator";$("#dCtl").className="dot "+(ctl?(s.has_control?"ok":"warn"):"");$("#tCtl").textContent=ctl?(s.has_control?"you have control":"take control"):"monitor"}
+  if(s.pos&&s.pos.length){updGauges(s);updJog(s)}
+  const st=s.fault?["FAULT","bad"]:s.moving?["MOVING","ok"]:s.enabled?["ENABLED","ok"]:s.pos&&s.pos.length?["DISABLED","warn"]:["NO DATA","bad"];
+  if(lastHdr!==st[0]){lastHdr=st[0];$("#dRobot").className="dot "+st[1];$("#tRobot").textContent=st[0];$("#kState").textContent=st[0];$("#kState").style.color=`var(--${st[1]==="ok"?"ok":st[1]==="bad"?"bad":"amb"})`}
+  $("#kMsg").textContent=s.message||" ";$("#tMode").textContent="mode "+s.mode;
+  const en=(s.drives||[]).filter(d=>d.enabled).length,nd=(s.drives||[]).length;$("#kEn").textContent=nd?en+" / "+nd:"—";
+  const nf=(s.drives||[]).filter(d=>d.fault).length;$("#kFault").textContent=nf?nf+" drive(s) in fault":"no faults";$("#kFault").style.color=nf?"var(--bad)":"";
+  const R=s.rates||{};$("#kHz").textContent=R.can_feedback?fmt(R.can_feedback,0)+" Hz":s.loop_hz==null?"—":fmt(s.loop_hz,0)+" Hz";
+  $("#kHzS").textContent=R.can_feedback?"CAN feedback · state "+fmt(R.joint_states,0)+" Hz · web "+rxRate+" Hz":(s.loop_hz?"drive update rate":"no CAN feedback (mock / sim?)");
+  updRec(s.rec);$("#kErr").textContent=s.errors_24h;
+  const eb=$("#errBadge");eb.style.display=s.errors_24h?"block":"none";eb.textContent=s.errors_24h>99?"99+":s.errors_24h;
+  updRun(s.run);if(page==="conn")updConn(s,true);V3.setPoses(s.model,s.pos);
+  const sel=s.selected||"";$("#selTag").style.display=sel?"":"none";$("#selTag").textContent="NUC: "+sel;
+  const now=Date.now();if(now-lastErrFetch>(page==="errors"?4000:15000)){lastErrFetch=now;loadErrors().catch(()=>{})}}
+setInterval(()=>{rxRate=rxN;rxN=0;const live=Date.now()/1000-lastRx<2;$("#dConn").className="dot "+(live?"ok":"bad");
+  $("#tConn").textContent=API.demo?"demo":live?"live · "+rxRate+" Hz":"connection lost";if(!live&&page==="conn"&&S)updConn(S,false)},1000);
+function connect(){if(API.demo){setInterval(async()=>onState(await API.get("/api/state")),50);return}
+  es=new EventSource("/api/stream?token="+encodeURIComponent(API.token));es.onmessage=e=>{try{onState(JSON.parse(e.data))}catch(_){}};
+  es.onerror=()=>{/* EventSource reconnects by itself */}}
+
+/* ============================================================ 3D view (own WebGL, no libraries)
+   The NUC sends the link meshes once (/api/model, /api/mesh/n) and the pose of every mesh 20x per second.
+   The page only draws: no URDF, no kinematics here. */
+const V3=(()=>{
+  const cv=document.createElement("canvas");cv.id="v3";
+  const tools=document.createElement("div");tools.className="v3tools";tools.innerHTML='<button class="btn sm" data-v="iso">Iso</button><button class="btn sm" data-v="front">Front</button><button class="btn sm" data-v="side">Side</button><button class="btn sm" data-v="top">Top</button>';
+  const msg=document.createElement("div");msg.className="v3msg";
+  const gl=cv.getContext("webgl",{antialias:true,alpha:true});
+  let meshes=[],cur=null,tgt=null,ready=false,cam={az:-.9,el:.42,dist:2.3,t:[0,0,.62]},need=true,loading=false,demoModel=false;
+  if(!gl){msg.textContent="3D view needs WebGL";return{mount(){},setPoses(){},load(){}}}
+  const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o};
+  const pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p;attribute vec3 n;uniform mat4 M,VP;uniform vec3 S;varying vec3 vn,vw;
+    void main(){vec4 w=M*vec4(p*S,1.);vw=w.xyz;vn=mat3(M)*(n/S);gl_Position=VP*w;}`));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 vn,vw;uniform vec3 C,E;uniform float F;
+    void main(){if(F>.5){gl_FragColor=vec4(C,1.);return;}vec3 N=normalize(vn);vec3 v=normalize(E-vw);if(dot(N,v)<0.)N=-N;
+    vec3 L=normalize(vec3(.45,-.55,.75));float d=max(dot(N,L),0.);float h=.5+.5*N.z;float sp=pow(max(dot(reflect(-L,N),v),0.),28.);
+    float rim=pow(1.-max(dot(N,v),0.),3.);vec3 c=C*(.22+.25*h+.62*d)+.22*sp+vec3(.18,.75,.9)*rim*.28;gl_FragColor=vec4(c,1.);}`));
+  gl.linkProgram(pr);gl.useProgram(pr);
+  const A={p:gl.getAttribLocation(pr,"p"),n:gl.getAttribLocation(pr,"n")},U={};["M","VP","S","C","E","F"].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  /* --- matrices (column major) */
+  const I=()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+  const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o};
+  const persp=(f,a,n,fa)=>{const t=1/Math.tan(f/2),o=new Float32Array(16);o[0]=t/a;o[5]=t;o[10]=(fa+n)/(n-fa);o[11]=-1;o[14]=2*fa*n/(n-fa);return o};
+  const look=(e,c,u)=>{let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]],l=Math.hypot(...z);z=z.map(v=>v/l);let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];l=Math.hypot(...x)||1;x=x.map(v=>v/l);
+    const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1])};
+  const pose=(p)=>{const[x,y,z,qx,qy,qz,qw]=p;return new Float32Array([1-2*(qy*qy+qz*qz),2*(qx*qy+qz*qw),2*(qx*qz-qy*qw),0,2*(qx*qy-qz*qw),1-2*(qx*qx+qz*qz),2*(qy*qz+qx*qw),0,2*(qx*qz+qy*qw),2*(qy*qz-qx*qw),1-2*(qx*qx+qy*qy),0,x,y,z,1])};
+  /* --- geometry buffers */
+  function buf(pos,nrm,mode){const b1=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b1);gl.bufferData(gl.ARRAY_BUFFER,pos,gl.STATIC_DRAW);
+    const b2=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b2);gl.bufferData(gl.ARRAY_BUFFER,nrm,gl.STATIC_DRAW);return{b1,b2,n:pos.length/3,mode:mode??gl.TRIANGLES}}
+  function parseSTL(ab){const dv=new DataView(ab),n=dv.getUint32(80,true);
+    if(84+n*50===ab.byteLength){const P=new Float32Array(n*9),N=new Float32Array(n*9);for(let i=0;i<n;i++){const o=84+i*50;let v=[];for(let k=0;k<3;k++)for(let c=0;c<3;c++)v.push(dv.getFloat32(o+12+k*12+c*4,true));
+        P.set(v,i*9);const nn=faceN(v);for(let k=0;k<3;k++)N.set(nn,i*9+k*3)}return[P,N]}
+    const t=new TextDecoder().decode(ab),m=[...t.matchAll(/vertex\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)/g)].map(a=>[+a[1],+a[2],+a[3]]).flat();
+    const P=new Float32Array(m),N=new Float32Array(m.length);for(let i=0;i<m.length;i+=9){const nn=faceN(m.slice(i,i+9));for(let k=0;k<3;k++)N.set(nn,i+k*3)}return[P,N]}
+  function faceN(v){const a=[v[3]-v[0],v[4]-v[1],v[5]-v[2]],b=[v[6]-v[0],v[7]-v[1],v[8]-v[2]],n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],l=Math.hypot(...n)||1;return n.map(x=>x/l)}
+  /* floor grid + base axes */
+  const g=[];for(let i=-10;i<=10;i++){g.push(i/10,-1,0,i/10,1,0,-1,i/10,0,1,i/10,0)}const grid=buf(new Float32Array(g),new Float32Array(g.length),gl.LINES);
+  const axes=[["#ef4444",[0,0,0,.25,0,0]],["#22c55e",[0,0,0,0,.25,0]],["#3b82f6",[0,0,0,0,0,.25]]].map(([c,v])=>({b:buf(new Float32Array(v),new Float32Array(6),gl.LINES),c:hex(c)}));
+  function hex(h){return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)}
+  /* --- demo arm (preview without a NUC only): simple cylinders, made-up shapes */
+  function cyl(r,a,b,seg=28){const P=[],N=[],d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],L=Math.hypot(...d)||1,z=d.map(v=>v/L),t=Math.abs(z[2])<.9?[0,0,1]:[1,0,0];
+    let x=[t[1]*z[2]-t[2]*z[1],t[2]*z[0]-t[0]*z[2],t[0]*z[1]-t[1]*z[0]];const xl=Math.hypot(...x);x=x.map(v=>v/xl);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+    const pt=(c,s,e)=>[0,1,2].map(i=>(e?b:a)[i]+r*(c*x[i]+s*y[i])),nn=(c,s)=>[0,1,2].map(i=>c*x[i]+s*y[i]);
+    for(let i=0;i<seg;i++){const a0=i/seg*6.2832,a1=(i+1)/seg*6.2832,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+      P.push(...pt(c0,s0,0),...pt(c1,s1,0),...pt(c1,s1,1),...pt(c0,s0,0),...pt(c1,s1,1),...pt(c0,s0,1));N.push(...nn(c0,s0),...nn(c1,s1),...nn(c1,s1),...nn(c0,s0),...nn(c1,s1),...nn(c0,s0));
+      for(const e of[0,1]){const sg=e?1:-1,c=e?b:a;P.push(...c,...pt(c0,s0,e),...pt(c1,s1,e));for(let k=0;k<3;k++)N.push(...z.map(v=>v*sg))}}return[P,N]}
+  const DEMO=[{p:[0,0,.16265],ax:[0,0,1]},{p:[0,0,0],ax:[0,1,0]},{p:[0,0,.595],ax:[0,1,0]},{p:[0,0,.5715],ax:[0,1,0]},{p:[0,.1315,0],ax:[0,0,1]},{p:[0,0,.115],ax:[0,1,0]}];
+  function demoBuild(){const parts=[[[.075,[0,0,0],[0,0,.15]]],[[.065,[0,0,0],[0,0,.0]],[.07,[0,-.09,0],[0,.09,0]]],[[.06,[0,0,0],[0,0,.595]],[.068,[0,-.09,.0],[0,.03,0]]],[[.05,[0,0,0],[0,0,.5715]],[.058,[0,-.07,0],[0,.06,0]]],
+      [[.045,[0,-.05,0],[0,.16,0]]],[[.045,[0,0,-.05],[0,0,.07]]],[[.042,[0,-.04,0],[0,.115,0]]]];
+    meshes=parts.map((list,i)=>{let P=[],N=[];list.forEach(([r,a,b])=>{const[pp,nn]=cyl(r,a,b);P.push(...pp);N.push(...nn)});
+      return{...buf(new Float32Array(P),new Float32Array(N)),S:[1,1,1],C:i===0||i===6?[.24,.26,.3]:[.9,.91,.93]}});demoModel=true;ready=true;msg.textContent="demo shape — the NUC shows the real FERRO meshes"}
+  function qmul(a,b){return[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]}
+  function qrot(q,v){const p=qmul(qmul(q,[...v,0]),[-q[0],-q[1],-q[2],q[3]]);return p.slice(0,3)}
+  function demoPoses(qdeg){let p=[0,0,0],q=[0,0,0,1];const out=[[...p,...q]];DEMO.forEach((j,i)=>{const o=qrot(q,j.p);p=[p[0]+o[0],p[1]+o[1],p[2]+o[2]];const h=(qdeg[i]||0)*Math.PI/360;
+      q=qmul(q,[j.ax[0]*Math.sin(h),j.ax[1]*Math.sin(h),j.ax[2]*Math.sin(h),Math.cos(h)]);out.push([...p,...q])});return out}
+  /* --- load the real model from the NUC */
+  async function load(){if(loading||ready)return;loading=true;
+    if(API.demo){demoBuild();loading=false;return}
+    try{const r=await API.get("/api/model");if(!r.meshes||!r.meshes.length){msg.textContent="3D model not available — is robot_state_publisher (/robot_description) running?";loading=false;setTimeout(()=>{ready=false;load()},5000);return}
+      msg.textContent="loading robot meshes…";const out=[];let done=0;
+      await Promise.all(r.meshes.map(async m=>{const ab=await(await fetch("/api/mesh/"+m.id+"?token="+encodeURIComponent(API.token))).arrayBuffer();const[P,N]=parseSTL(ab);
+        out[m.id]={...buf(P,N),S:m.scale,C:m.color};done++;msg.textContent="loading robot meshes… "+done+"/"+r.meshes.length}));
+      meshes=out;ready=true;msg.textContent=""}catch(e){msg.textContent="3D model: "+e.message}loading=false}
+  function setPoses(model,posDeg){if(!ready)load();if(demoModel&&posDeg)model=demoPoses(posDeg);if(!model||model.length!==meshes.length)return;tgt=model;if(!cur)cur=model.map(p=>[...p]);need=true}
+  /* --- camera control */
+  let drag=null;const pts=new Map();
+  cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);drag={b:e.button,sh:e.shiftKey,x:e.clientX,y:e.clientY,d:null}});
+  cv.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;const[px,py]=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);const dx=e.clientX-px,dy=e.clientY-py;
+    if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(drag.d)cam.dist=Math.max(.4,Math.min(12,cam.dist*drag.d/d));drag.d=d}
+    else if(drag.b===2||drag.sh||drag.b===1){const s=cam.dist*.0015,ca=Math.cos(cam.az),sa=Math.sin(cam.az);cam.t[0]+=(sa*dx)*s;cam.t[1]-=(ca*dx)*s;cam.t[2]+=dy*s}
+    else{cam.az-=dx*.008;cam.el=Math.max(-1.45,Math.min(1.45,cam.el+dy*.008))}need=true});
+  const up=e=>{pts.delete(e.pointerId);if(!pts.size)drag=null};cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+  cv.addEventListener("contextmenu",e=>e.preventDefault());
+  cv.addEventListener("wheel",e=>{e.preventDefault();cam.dist=Math.max(.4,Math.min(12,cam.dist*Math.exp(e.deltaY*.001)));need=true},{passive:false});
+  cv.addEventListener("dblclick",()=>view("iso"));
+  function view(v){Object.assign(cam,{iso:{az:-.9,el:.42},front:{az:0,el:.05},side:{az:-Math.PI/2,el:.05},top:{az:-Math.PI/2,el:1.45}}[v],{dist:2.3,t:[0,0,.62]});need=true}
+  tools.onclick=e=>{const b=e.target.closest("button");if(b)view(b.dataset.v)};
+  /* --- draw loop */
+  function frame(){requestAnimationFrame(frame);if(!cv.isConnected||!cv.clientWidth)return;
+    if(tgt&&cur){let moved=false;for(let i=0;i<cur.length;i++){const a=cur[i],b=tgt[i];let dot=a[3]*b[3]+a[4]*b[4]+a[5]*b[5]+a[6]*b[6];const sg=dot<0?-1:1;
+        for(let k=0;k<7;k++){const t=k<3?b[k]:b[k]*sg,d=t-a[k];if(Math.abs(d)>1e-5){a[k]+=d*.35;moved=true}}const l=Math.hypot(a[3],a[4],a[5],a[6])||1;for(let k=3;k<7;k++)a[k]/=l}if(moved)need=true}
+    const d=devicePixelRatio||1,W=Math.round(cv.clientWidth*d),H=Math.round(cv.clientHeight*d);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;need=true}
+    if(!need)return;need=false;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+    const e=[cam.t[0]+cam.dist*Math.cos(cam.el)*Math.cos(cam.az),cam.t[1]+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.t[2]+cam.dist*Math.sin(cam.el)];
+    gl.uniformMatrix4fv(U.VP,false,mul(persp(.75,W/H,.05,50),look(e,cam.t,[0,0,1])));gl.uniform3fv(U.E,e);
+    const draw=(b,M,S,C,F)=>{gl.uniformMatrix4fv(U.M,false,M);gl.uniform3fv(U.S,S);gl.uniform3fv(U.C,C);gl.uniform1f(U.F,F);
+      gl.bindBuffer(gl.ARRAY_BUFFER,b.b1);gl.enableVertexAttribArray(A.p);gl.vertexAttribPointer(A.p,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,b.b2);gl.enableVertexAttribArray(A.n);gl.vertexAttribPointer(A.n,3,gl.FLOAT,false,0,0);gl.drawArrays(b.mode,0,b.n)};
+    draw(grid,I(),[1,1,1],[.16,.22,.29],1);axes.forEach(a=>draw(a.b,I(),[1,1,1],a.c,1));
+    if(ready&&cur)meshes.forEach((m,i)=>m&&cur[i]&&draw(m,pose(cur[i]),m.S,m.C,0))}
+  requestAnimationFrame(frame);
+  function mount(p){const slot=document.querySelector('.v3slot[data-slot="'+p+'"]');if(!slot)return;slot.append(cv,tools,msg);need=true;load()}
+  return{mount,setPoses,load}})();
+
+/* ============================================================ API tab: interface document (INTERFACE.md, rendered here) */
+let docDone=false;
+async function loadDoc(){if(docDone)return;let md;try{const r=await fetch("INTERFACE.md",{cache:"no-store"});if(!r.ok)throw 0;md=await r.text()}catch(e){$("#docBody").textContent="INTERFACE.md not found next to index.html";return}
+  $("#docBody").innerHTML=mdHtml(md);docDone=true;
+  $$("#docBody pre").forEach(p=>{const b=document.createElement("button");b.className="btn sm";b.textContent="Copy";b.style.cssText="position:absolute;right:8px;top:8px";
+    b.onclick=()=>{navigator.clipboard?.writeText(p.innerText.replace(/^Copy/,"")).then(()=>toast("copied","ok"),()=>toast("copy blocked","bad"))};p.append(b)})}
+function mdHtml(md){const inl=t=>esc(t).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");let h="",L=md.split("\n"),i=0;
+  while(i<L.length){let l=L[i];
+    if(l.startsWith("```")){let c=[];i++;while(i<L.length&&!L[i].startsWith("```"))c.push(L[i++]);i++;h+="<pre><code>"+esc(c.join("\n"))+"</code></pre>";continue}
+    let m=l.match(/^(#{1,3})\s+(.*)/);if(m){h+=`<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`;i++;continue}
+    if(l.startsWith("|")){const rows=[];while(i<L.length&&L[i].startsWith("|"))rows.push(L[i++]);const cells=r=>r.replace(/^\||\|$/g,"").split("|").map(c=>c.trim());
+      h+="<div class='scroll' style='max-height:none'><table><thead><tr>"+cells(rows[0]).map(c=>"<th>"+inl(c)+"</th>").join("")+"</tr></thead><tbody>"+rows.slice(2).map(r=>"<tr>"+cells(r).map(c=>"<td>"+inl(c)+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>";continue}
+    if(/^\s*[-*] /.test(l)){h+="<ul>";while(i<L.length&&/^\s*[-*] /.test(L[i]))h+="<li>"+inl(L[i++].replace(/^\s*[-*] /,""))+"</li>";h+="</ul>";continue}
+    if(l.trim()){let p=[];while(i<L.length&&L[i].trim()&&!/^(#|```|\||\s*[-*] )/.test(L[i]))p.push(L[i++]);h+="<p>"+inl(p.join(" "))+"</p>";continue}i++}
+  return h}
+
+/* ============================================================ start */
+function start(r){role=r;$("#login").style.display="none";document.body.classList.toggle("viewonly",r!=="operator");
+  if(r!=="operator"&&page==="jog")$("#nav button[data-p=overview]").click();connect();loadRecs();loadProgList();renderProg();V3.mount(page);resizeCharts()}
+(async function boot(){buildPad();buildGauges();buildJog();buildTcp();requestAnimationFrame(frame);
+  try{const r=await fetch("/api/info",{cache:"no-store"});if(!r.ok)throw 0;API.info=await r.json()}
+  catch(e){API.demo=true;Demo.init();API.info=await Demo.get("/api/info");$("#demo").style.display="block"}
+  $("#lgTitle").textContent=$("#hdTitle").textContent=API.info.name||"FERRO";document.title=(API.info.name||"FERRO")+" · Operator";
+  if(!API.info.control){$("#roleSeg button[data-r=operator]").style.display="none"}
+  $("#pinArea").style.display=needPin()?"":"none";
+  if(API.token&&!API.demo){try{const t=await fetch("/api/state?token="+encodeURIComponent(API.token));if(t.ok)return start(store.get("ferro_role")||"viewer")}catch(e){}}
+})();
+</script>
+</body>
+</html>
