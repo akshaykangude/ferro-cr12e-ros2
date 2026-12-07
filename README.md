@@ -18,45 +18,66 @@ publishing. Gazebo, the compliance tests, the Qt monitor and the C++ examples ar
 | `ferro_driver` | **real arm**: CANalyst-II CANopen CiA-402 driver (`can_bridge`, `can_doctor`) |
 | `ferro_bringup` | launch files (mock simulation and real arm) |
 
-The complete stack (plus Gazebo, compliance tests, monitor GUI, C++ examples) is in
-**`03_A_ROS2_Workspace/ferro_humble_ws`**.
+The complete stack (plus Gazebo, compliance tests, monitor GUI, C++ examples) is in Akshay's private
+**`FERRO_Product`** repository.
 
 ---
 
-## 1. Install (once) — Ubuntu 22.04
+# Setup
 
-New to this? Follow **[`GET_STARTED.md`](GET_STARTED.md)** — a step-by-step guide for a fresh PC.
+Step-by-step for a fresh PC: **[`GET_STARTED.md`](GET_STARTED.md)**.
+
+### Step 1 — install (once, Ubuntu 22.04)
 
 ```bash
 git clone https://github.com/akshaykangude/ferro-cr12e-ros2.git
 cd ferro-cr12e-ros2
-bash setup_coworker.sh          # installs ROS 2 Humble (if missing) + deps + builds
+bash setup_coworker.sh
 ```
 
-Already have ROS 2 Humble? `bash setup_ubuntu_humble.sh` just does the FERRO deps + build.
+`setup_coworker.sh` installs **ROS 2 Humble** (if it isn't already), then all the FERRO dependencies
+(MoveIt, ros2_control, RViz, CAN tools), and **builds** the workspace into `~/ferro_humble_ws`. It asks
+for your sudo password and takes ~15-30 min the first time.
+(Already have ROS 2 Humble? `bash setup_ubuntu_humble.sh` does only the FERRO deps + build.)
 
-## 2. Run — web page + RViz + MoveIt planner (simulation, URDF/SRDF only)
+### Step 2 — run the real-time demonstration (RViz + web portal)
+
+Open a **new terminal**, then run **one** command:
 
 ```bash
-bash ~/ferro_humble_ws/run/start_ferro.sh mock
+bash ~/ferro_humble_ws/run/start_ferro.sh mock      # simulation, no hardware
 ```
-
-- **RViz** opens with the MoveIt **MotionPlanning** panel — plan and execute with the robot's **URDF**
-  and **SRDF** (named poses `zero` / `ready`). This is a pure RViz + MoveIt simulation, no Gazebo, no arm.
-- The browser opens the **operator web page** at **http://localhost:8090** (live 3D, graphs, jog,
-  teach pendant). Operator password: `src/ferro_web/config/ferro_web.yaml`.
-
-**Real arm (CANalyst-II):**
-
 ```bash
-ros2 run ferro_driver can_doctor                         # read-only check of all six drives first
-bash ~/ferro_humble_ws/run/start_ferro.sh real           # real arm + RViz + MoveIt + web page
+bash ~/ferro_humble_ws/run/start_ferro.sh real      # real arm (plug in the CANalyst-II first)
 ```
 
-The CANalyst-II needs its USB rule and your calibrated zero in `joint_offsets.yaml` — both are set up by
-`setup_ubuntu_humble.sh`. For Gazebo (`gz`), use the full workspace in `03_A_ROS2_Workspace/ferro_humble_ws`.
+This opens both the back end and the front end:
 
-## 3. Subscribe & publish — integrate your own ROS 2 nodes
+- **RViz** — with the MoveIt **MotionPlanning** panel: plan and execute live, using the robot's **URDF +
+  SRDF** (named poses `zero` / `ready`).
+- **Web portal** — **http://localhost:8090** (opens automatically; from another PC: `http://<this-PC-IP>:8090`).
+  Live 3D robot, position / velocity / acceleration / torque graphs, jog, teach pendant, recorder.
+  Operator password: `src/ferro_web/config/ferro_web.yaml`.
+
+Move the arm in the web page and watch RViz follow; plan in RViz and watch the web portal follow.
+For the real arm, check the six drives first (moves nothing): `ros2 run ferro_driver can_doctor`.
+Press **Ctrl+C** in the terminal to stop everything.
+
+### Step 3 — URDF and SRDF files
+
+| File | Path |
+|---|---|
+| Robot **URDF** (xacro) | `src/ferro_description/urdf/ferro.urdf.xacro` |
+| URDF arm macro — links, joints, meshes | `src/ferro_description/urdf/ferro_macro.xacro` |
+| Robot meshes | `src/ferro_description/meshes/visual/`  ·  `src/ferro_description/meshes/collision/` |
+| MoveIt **SRDF** (xacro) | `src/ferro_moveit_config/config/ferro.srdf.xacro` |
+
+Edit the URDF to change the robot model, the SRDF to change the MoveIt groups or named poses, then
+relaunch Step 2.
+
+---
+
+## Subscribe & publish — integrate your own ROS 2 nodes
 
 The web application publishes its data and accepts commands on plain `std_msgs` / `sensor_msgs` topics,
 so any ROS 2 node (or non-ROS client over HTTP) can integrate without touching the web code.
@@ -88,7 +109,7 @@ The MoveIt interface (`/ferro/state`, `/ferro/move_joints`, `/ferro/move_pose`, 
 Full interface with Python examples: **[`src/ferro_web/web/INTERFACE.md`](src/ferro_web/web/INTERFACE.md)**
 (also the **API** tab of the web page).
 
-## 4. Edit the UI and the robot model
+## Edit the UI and the robot model
 
 | To change | Edit |
 |---|---|
@@ -99,7 +120,7 @@ Full interface with Python examples: **[`src/ferro_web/web/INTERFACE.md`](src/fe
 
 Edit and relaunch — the web front-end is read fresh on each page load; the URDF/SRDF are reprocessed at launch.
 
-## 5. Documentation
+## Documentation
 
 - **Web interface user manual:** [`src/ferro_web/docs/WEB_USER_MANUAL.md`](src/ferro_web/docs/WEB_USER_MANUAL.md)
 - **ROS 2 / HTTP data interface:** [`src/ferro_web/web/INTERFACE.md`](src/ferro_web/web/INTERFACE.md)
@@ -107,7 +128,7 @@ Edit and relaunch — the web front-end is read fresh on each page load; the URD
 - **Differences from the Jazzy workspace:** [`HUMBLE_PORT.md`](HUMBLE_PORT.md)
 - **Full robot manual (PDF):** [`docs/FERRO_Manual.pdf`](docs/FERRO_Manual.pdf)
 
-## 6. Make a shareable, source-protected release
+## Make a shareable, source-protected release
 
 ```bash
 bash ~/ferro_humble_ws/run/make_release.sh
