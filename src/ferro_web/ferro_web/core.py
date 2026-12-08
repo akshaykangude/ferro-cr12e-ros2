@@ -42,6 +42,43 @@ def quat_to_rpy(x, y, z, w):
     return r, p, yy
 
 
+def quat_mul(a, b):
+    """Hamilton product a*b, quaternions [x, y, z, w]."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return [aw * bx + ax * bw + ay * bz - az * by,
+            aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw,
+            aw * bw - ax * bx - ay * by - az * bz]
+
+
+def quat_conj(q):
+    return [-q[0], -q[1], -q[2], q[3]]
+
+
+def quat_rot(q, v):
+    """Rotate vector v by quaternion q [x, y, z, w]."""
+    x, y, z, w = q
+    vx, vy, vz = v
+    tx, ty, tz = 2 * (y * vz - z * vy), 2 * (z * vx - x * vz), 2 * (x * vy - y * vx)
+    return [vx + w * tx + (y * tz - z * ty), vy + w * ty + (z * tx - x * tz), vz + w * tz + (x * ty - y * tx)]
+
+
+# End-effector presets (mirrors the Windows app ferro.endeffector). xyz_mm = TCP offset from the flange
+# along the flange frame; rpy_deg tool orientation; radius_mm / wheel_mm for the 3D drawing.
+TOOLS = {
+    "none":      {"label": "No tool (flange)",   "xyz_mm": [0, 0, 0],   "rpy_deg": [0, 0, 0], "mass_kg": 0.0, "radius_mm": 35, "wheel_mm": 0},
+    "pneumatic": {"label": "Pneumatic gripper",  "xyz_mm": [0, 0, 150], "rpy_deg": [0, 0, 0], "mass_kg": 1.0, "radius_mm": 45, "wheel_mm": 0},
+    "electric":  {"label": "Electric gripper",   "xyz_mm": [0, 0, 180], "rpy_deg": [0, 0, 0], "mass_kg": 1.5, "radius_mm": 50, "wheel_mm": 0},
+    "vacuum":    {"label": "Vacuum gripper",     "xyz_mm": [0, 0, 120], "rpy_deg": [0, 0, 0], "mass_kg": 0.5, "radius_mm": 30, "wheel_mm": 0},
+    "custom":    {"label": "Custom tool",        "xyz_mm": [0, 0, 100], "rpy_deg": [0, 0, 0], "mass_kg": 0.5, "radius_mm": 35, "wheel_mm": 0},
+    "cutting":   {"label": "Cutting wheel",      "xyz_mm": [0, 0, 190], "rpy_deg": [0, 0, 0], "mass_kg": 2.2, "radius_mm": 60, "wheel_mm": 125},
+    "drilling":  {"label": "Drilling / deburring", "xyz_mm": [0, 0, 210], "rpy_deg": [0, 0, 0], "mass_kg": 1.8, "radius_mm": 35, "wheel_mm": 8},
+    "grinding":  {"label": "Grinding tool",      "xyz_mm": [0, 0, 170], "rpy_deg": [0, 0, 0], "mass_kg": 2.5, "radius_mm": 45, "wheel_mm": 100},
+    "probe":     {"label": "Touch probe",        "xyz_mm": [0, 0, 140], "rpy_deg": [0, 0, 0], "mass_kg": 0.3, "radius_mm": 15, "wheel_mm": 4},
+    "welding":   {"label": "Welding torch",      "xyz_mm": [0, 0, 330], "rpy_deg": [0, 0, 0], "mass_kg": 1.6, "radius_mm": 25, "wheel_mm": 15},
+}
+
 TCP_AXES = ("x", "y", "z", "rx", "ry", "rz")
 
 
@@ -58,6 +95,7 @@ class Core:
         os.makedirs(self.prog_dir, exist_ok=True)
         self.ev_file = os.path.join(self.data_dir, "events.jsonl")
         self.operator_pin, self.viewer_pin = str(operator_pin), str(viewer_pin)
+        self.tool = "none"                                      # active end-effector (see TOOLS)
         self.allow_control = bool(allow_control)
         self.max_speed, self.max_jog = float(max_speed), float(max_jog_deg)
         self.max_jog_mm = 50.0
@@ -247,8 +285,8 @@ class Core:
             "joints": ["J%s" % n.split("_")[-1] if n.startswith("joint_") else n for n in names],
             "pos": [_deg(x) for x in pos], "vel": [_deg(x) for x in vel], "acc": [_deg(x) for x in acc],
             "eff": eff, "cur": cur,                               # operator only (server strips for viewers)
-            "tcp": ([round(v * 1000.0, 2) for v in s["tcp"]["xyz"]] +
-                    [round(math.degrees(a), 2) for a in quat_to_rpy(*s["tcp"]["quat"])]) if s.get("tcp") else None,
+            "tcp": self._tcp_report(s.get("tcp")),
+            "tool": self._tool_info(),
             "drives": drives, "links": s["links"],
             "loop_hz": s.get("loop_hz") if s.get("loop_hz") else (s.get("rates") or {}).get("can_feedback"),
             "run": dict(self.run), "last_cmd": dict(self.last_cmd), "selected": self.selected,
@@ -342,6 +380,42 @@ class Core:
         finally:
             self.motion_lock.release()
 
+    # ---------------------------------------------------------------- end effector / tool
+    def _tool_tf(self):
+        """Active tool TCP offset as (translation [m, 3], quaternion [x y z w]) in the flange frame."""
+        d = TOOLS.get(self.tool, TOOLS["none"])
+        t = [v / 1000.0 for v in d["xyz_mm"]]
+        q = rpy_to_quat(*[math.radians(a) for a in d["rpy_deg"]])
+        return t, q
+
+    def _tool_info(self):
+        d = TOOLS.get(self.tool, TOOLS["none"])
+        return {"type": self.tool, "label": d["label"], "xyz_mm": d["xyz_mm"], "rpy_deg": d["rpy_deg"],
+                "radius_mm": d["radius_mm"], "wheel_mm": d["wheel_mm"], "mass_kg": d["mass_kg"]}
+
+    def _tcp_report(self, tcp):
+        """Flange pose from the backend, shifted to the TOOL TIP of the active tool. Returns
+        [x y z mm, roll pitch yaw deg] in the base frame, or None."""
+        if not tcp:
+            return None
+        p, q = list(tcp["xyz"]), list(tcp["quat"])
+        if self.tool != "none":
+            t, qt = self._tool_tf()
+            off = quat_rot(q, t)
+            p = [p[i] + off[i] for i in range(3)]
+            q = quat_mul(q, qt)
+        return [round(v * 1000.0, 2) for v in p] + [round(math.degrees(a), 2) for a in quat_to_rpy(*q)]
+
+    def set_tool(self, typ):
+        """Select the end effector. Changes the TCP (tip), so the 3D tool, the TCP read-out and absolute
+        TCP moves all follow the tool."""
+        typ = (typ or "none").strip()
+        if typ not in TOOLS:
+            return False, "unknown tool '%s'" % typ
+        self.tool = typ
+        self.log("tool: %s" % TOOLS[typ]["label"])
+        return True, "tool set: %s" % TOOLS[typ]["label"]
+
     def jog_tcp(self, axis, direction, step, speed, tool_frame=False, linear=True):
         """One Cartesian jog step of the TCP: x/y/z in mm, rx/ry/rz in deg, base or tool frame."""
         if axis not in TCP_AXES:
@@ -370,7 +444,14 @@ class Core:
             return False, "bad pose"
         if len(xyz) != 3 or len(rpy) != 3:
             return False, "pose needs x y z (mm) and roll pitch yaw (deg)"
-        return self._motion(lambda: self.link.move_pose(xyz, rpy_to_quat(*rpy), False, False, bool(linear),
+        quat = rpy_to_quat(*rpy)
+        if self.tool != "none":
+            # the target is the TOOL TIP; convert to the flange pose the planner needs
+            t, qt = self._tool_tf()
+            quat = quat_mul(quat, quat_conj(qt))         # flange orientation
+            off = quat_rot(quat, t)
+            xyz = [xyz[i] - off[i] for i in range(3)]    # flange position = tip - R(flange)*tool_offset
+        return self._motion(lambda: self.link.move_pose(xyz, quat, False, False, bool(linear),
                                                         self._speed(speed)),
                             "TCP to %s mm %s deg" % ([round(v, 1) for v in xyz_mm], [round(v, 1) for v in rpy_deg]))
 
@@ -592,6 +673,8 @@ class Core:
                                 c.get("frame", "base") == "tool", c.get("linear", True)) + (None,)
         if cmd == "goto_pose":
             return self.goto_pose(c.get("xyz_mm") or [], c.get("rpy_deg") or [], sp, c.get("linear", False)) + (None,)
+        if cmd == "set_tool":
+            return self.set_tool(c.get("type") or c.get("tool") or "none") + (None,)
         if cmd == "teach":
             d = self.set_point(c.get("program") or self.selected, c.get("point"))
             return True, "taught %s" % c.get("point"), d["points"][c["point"]]

@@ -202,6 +202,23 @@ always has all samples. Monitor users cannot see or open recordings.
 The Drives card also has **⌂ Home**, **⓪ Zero position**, **↺ Fault reset**, **Disable**, **■ STOP MOTION**.
 Choose the mode at the top of the Jog card:
 
+### 6.0 Tool (end effector)
+
+At the top of the Jog panel, **Tool (EE)** selects the end effector in front of the flange — the same
+10 types as the Windows app: none, pneumatic / electric / vacuum gripper, custom, cutting wheel,
+drilling / deburring, grinding, touch probe, welding torch. Selecting a tool sets its **TCP offset**
+(tip), so:
+
+- the **3D view** draws the tool on the flange,
+- the **TCP read-out** (jog and Go-to) reports the tool tip, not the flange,
+- a **Go-to → TCP pose** move sends the **tool tip** to the pose you type (the planner is given the
+  matching flange pose), and the taught path follows the tip.
+
+The chosen tool and its offset (mm) are shown next to the selector. Changing the tool is an **operator**
+action; a monitor sees the active tool but cannot change it. Tool offsets live in `ferro_web/core.py`
+(`TOOLS`) and mirror the Windows app. *Cartesian jog rotations still pivot about the flange; absolute
+TCP moves use the tool tip.*
+
 ### 6.1 Joint
 
 Choose **Step** (0.5 … 10°) and **hold − or +** of a joint: the arm moves step after step while you

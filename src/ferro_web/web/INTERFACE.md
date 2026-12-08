@@ -108,6 +108,7 @@ Publish one JSON object on **`/ferro_web/command`** (`std_msgs/msg/String`). Add
 | `jog` | `joint` 0–5, `dir` ±1, `step` deg (max 10), `speed` | one joint jog step |
 | `jog_tcp` | `axis` `x`/`y`/`z`/`rx`/`ry`/`rz`, `dir` ±1, `step` mm (max 50) or deg (max 10), `frame` `base`/`tool`, `linear` true/false, `speed` | one Cartesian jog step of the TCP |
 | `goto_pose` | `xyz_mm` [3], `rpy_deg` [3] (base frame), `linear`, `speed` | move the TCP to a pose |
+| `set_tool` | `type` (none, pneumatic, electric, vacuum, custom, cutting, drilling, grinding, probe, welding) | select the end effector; shifts the TCP (tip) so the 3D tool, the TCP read-out and absolute TCP moves follow it |
 | `teach` | `program`, `point` | store the CURRENT pose as a point of the program (creates the program) |
 | `set_point` | `program`, `point`, `joints_deg` [6] | write a point with your own angles |
 | `goto_point` | `program`, `point`, `speed` | move to a stored point |

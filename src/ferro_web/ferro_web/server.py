@@ -31,7 +31,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "3.0.6"
+VERSION = "3.0.7"
 MAX_STREAMS = 25
 
 
@@ -220,6 +220,8 @@ def make_handler(core, web_dir, rate, title, model_info=None, mesh_bytes=None):
                 elif u.path == "/api/goto_pose":
                     ok, msg = core.goto_pose(body.get("xyz_mm") or [], body.get("rpy_deg") or [], body.get("speed", 0.1),
                                              body.get("linear", False))
+                elif u.path == "/api/tool":
+                    ok, msg = core.set_tool(body.get("type") or body.get("tool") or "none")
                 elif u.path == "/api/zero":
                     ok, msg = core.zero(body.get("speed", 0.1))
                 elif u.path == "/api/program/select":
