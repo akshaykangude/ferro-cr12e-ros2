@@ -466,12 +466,15 @@ class Core:
         os.replace(self._pfile(name), self._pfile(name) + ".deleted")
 
     def _exec_step(self, s):
+        sc = getattr(self, "_run_scale", 1.0)
+        ac = getattr(self, "_run_accel", 0.0)
         if s["type"] in ("ptp", "free"):
-            return self.link.move_joints([math.radians(x) for x in s["joints_deg"]], self._speed(s["speed"]),
-                                         False, "ompl" if s["type"] == "free" else "ptp")
+            return self.link.move_joints([math.radians(x) for x in s["joints_deg"]],
+                                         self._speed(s["speed"] * sc), False,
+                                         "ompl" if s["type"] == "free" else "ptp", accel=ac)
         if s["type"] in ("home", "zero"):
             return self.link.move_named(self.home_pose if s["type"] == "home" else "zero",
-                                        self._speed(s.get("speed", 0.2)))
+                                        self._speed(s.get("speed", 0.2) * sc), accel=ac)
         if s["type"] == "wait":
             end = time.time() + s["s"]
             while time.time() < end:
@@ -481,7 +484,7 @@ class Core:
             return True, "waited"
         return False, "unknown step"
 
-    def run_program(self, prog, loops=1, start=0, single=False):
+    def run_program(self, prog, loops=1, start=0, single=False, speed_scale=1.0, accel=0.0):
         if self.run["running"]:
             return False, "already running"
         ok, why = self._ready_guard()
@@ -489,6 +492,11 @@ class Core:
             return False, why
         if not self.motion_lock.acquire(blocking=False):
             return False, "busy"
+        try:
+            self._run_scale = max(0.05, min(1.0, float(speed_scale) or 1.0))
+            self._run_accel = max(0.0, min(1.0, float(accel) or 0.0))
+        except (TypeError, ValueError):
+            self._run_scale, self._run_accel = 1.0, 0.0
         pts = prog.get("points") or {}
         steps = []
         for st in prog.get("steps") or []:          # files written by hand / copied: resolve point -> angles
@@ -607,7 +615,7 @@ class Core:
             if not name:
                 return False, "no program selected", None
             return self.run_program(self.load_program(name), c.get("loops", 1), c.get("start", 0),
-                                    cmd == "step") + (None,)
+                                    cmd == "step", c.get("speed_scale", 1.0), c.get("accel", 0.0)) + (None,)
         if cmd == "stop_program":
             return self.stop_program() + (None,)
         return False, "unknown cmd '%s'" % cmd, None

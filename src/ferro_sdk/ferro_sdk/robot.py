@@ -515,7 +515,8 @@ class Ferro:
 
     # ------------------------------------------------------------------ motions
     def move_joints(self, positions: Sequence[float], speed: Optional[float] = None, planner: str = "ompl",
-                    relative: bool = False, wait: bool = True, group: Optional[str] = None, _warns=None):
+                    relative: bool = False, wait: bool = True, group: Optional[str] = None, _warns=None,
+                    accel: Optional[float] = None):
         """Joint-space move. positions [rad] in group order (or a {joint: value} dict)."""
         names = self.group_joints(group)
         if isinstance(positions, dict):
@@ -540,15 +541,15 @@ class Ferro:
             c.joint_constraints.append(JointConstraint(joint_name=n, position=v, tolerance_above=1e-4,
                                                        tolerance_below=1e-4, weight=1.0))
         return self._plan_execute(c, speed, planner, group or self.arm_group, wait, warns=warns,
-                                  joint_goal=[target[n] for n in self.group_joints(group)])
+                                  joint_goal=[target[n] for n in self.group_joints(group)], accel=accel)
 
-    def move_named(self, name: str, speed: Optional[float] = None, group: Optional[str] = None,
+    def move_named(self, name: str, speed: Optional[float] = None, group: Optional[str] = None, accel: Optional[float] = None,
                    planner: str = "ompl", wait: bool = True):
         group = group or self.arm_group
         poses = self.named_poses(group)
         if name not in poses:
             raise ValueError("unknown pose '%s' for group '%s' (known: %s)" % (name, group, ", ".join(poses)))
-        return self.move_joints(poses[name], speed=speed, planner=planner, group=group, wait=wait)
+        return self.move_joints(poses[name], speed=speed, planner=planner, group=group, wait=wait, accel=accel)
 
     def move_pose(self, *pose, speed: Optional[float] = None, linear: bool = False, frame: Optional[str] = None,
                   planner: Optional[str] = None, wait: bool = True, tolerance: float = 0.0005):
@@ -930,7 +931,8 @@ class Ferro:
             self.last_message = res.message
         self._motions.discard(m)
 
-    def _plan_execute(self, constraints, speed, planner, group, wait, warns=None, joint_goal=None, pose_goal=None):
+    def _plan_execute(self, constraints, speed, planner, group, wait, warns=None, joint_goal=None, pose_goal=None,
+                      accel=None):
         pipeline, planner_id = self.PLANNERS.get(planner, (None, None))
         if pipeline is None:
             raise ValueError("planner must be one of %s" % ", ".join(self.PLANNERS))
@@ -940,7 +942,9 @@ class Ferro:
         r.pipeline_id, r.planner_id = pipeline, planner_id
         r.num_planning_attempts = 3 if pipeline == "ompl" else 1
         r.allowed_planning_time = self.planning_time
-        r.max_velocity_scaling_factor = r.max_acceleration_scaling_factor = self._speed(speed)
+        sp = self._speed(speed)
+        r.max_velocity_scaling_factor = sp
+        r.max_acceleration_scaling_factor = (max(0.01, min(1.0, float(accel))) if accel and accel > 0 else sp)
         r.goal_constraints.append(constraints)
         r.start_state.is_diff = True
         goal.planning_options.plan_only = False

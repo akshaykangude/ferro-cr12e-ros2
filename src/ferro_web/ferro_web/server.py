@@ -31,7 +31,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "3.0.5"
+VERSION = "3.0.6"
 MAX_STREAMS = 25
 
 
@@ -239,7 +239,8 @@ def make_handler(core, web_dir, rate, title, model_info=None, mesh_bytes=None):
                     ok, msg = True, "deleted"
                 elif u.path == "/api/program/run":
                     ok, msg = core.run_program(core.load_program(body.get("name", "")), body.get("loops", 1),
-                                               body.get("start", 0), bool(body.get("single")))
+                                               body.get("start", 0), bool(body.get("single")),
+                                               body.get("speed_scale", 1.0), body.get("accel", 0.0))
                 elif u.path == "/api/program/stop":
                     ok, msg = core.stop_program()
                 else:

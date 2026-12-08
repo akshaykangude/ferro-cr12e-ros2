@@ -202,7 +202,8 @@ class FerroApi(Node):
     def _srv_joints(self, req, res):
         try:
             r = self._motion(lambda: self.robot.move_joints(list(req.positions), speed=req.speed or None,
-                                                            planner=req.planner or "ompl", relative=req.relative))
+                                                            planner=req.planner or "ompl", relative=req.relative,
+                                                            accel=getattr(req, "accel", 0.0) or None))
             return self._fill(res, r)
         except Exception as e:  # noqa: BLE001
             res.success, res.message = False, str(e)
@@ -231,7 +232,8 @@ class FerroApi(Node):
 
     def _srv_named(self, req, res):
         try:
-            r = self._motion(lambda: self.robot.move_named(req.name, speed=req.speed or None, group=req.group or None))
+            r = self._motion(lambda: self.robot.move_named(req.name, speed=req.speed or None, group=req.group or None,
+                                                           accel=getattr(req, "accel", 0.0) or None))
             return self._fill(res, r)
         except Exception as e:  # noqa: BLE001
             res.success, res.message = False, str(e)

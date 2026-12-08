@@ -2,6 +2,7 @@
 string  name
 string  group                 # "" = arm
 float64 speed
+float64 accel                 # 0..1 acceleration scaling (0 = same as speed)
 ---
 bool    success
 string  message

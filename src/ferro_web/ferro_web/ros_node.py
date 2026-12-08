@@ -188,10 +188,14 @@ class RosLink:
         r, err = self._call(self.trig[name], Trigger.Request(), 15.0)
         return (r.success, r.message) if r else (False, err)
 
-    def move_joints(self, rad, speed, relative, planner):
+    def move_joints(self, rad, speed, relative, planner, accel=0.0):
         req = MoveJoints.Request()
         req.positions = [float(x) for x in rad]
         req.speed, req.relative, req.planner = float(speed), bool(relative), planner
+        try:
+            req.accel = float(accel or 0.0)
+        except (AttributeError, TypeError):
+            pass
         r, err = self._call(self.mj, req, 180.0)
         return (r.success, r.message) if r else (False, err)
 
@@ -207,9 +211,13 @@ class RosLink:
         r, err = self._call(self.mp, req, 180.0)
         return (r.success, r.message) if r else (False, err)
 
-    def move_named(self, name, speed):
+    def move_named(self, name, speed, accel=0.0):
         req = MoveNamed.Request()
         req.name, req.group, req.speed = name, "", float(speed)
+        try:
+            req.accel = float(accel or 0.0)
+        except (AttributeError, TypeError):
+            pass
         r, err = self._call(self.mn, req, 180.0)
         return (r.success, r.message) if r else (False, err)
 

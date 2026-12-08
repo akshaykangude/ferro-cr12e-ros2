@@ -1,6 +1,7 @@
 # Joint-space move of the arm (MoveIt plans a collision-free path).
 float64[] positions           # rad, arm joint order (joint_1..joint_6)
 float64   speed               # 0..1 velocity/acceleration scaling (0 = default 0.2)
+float64   accel               # 0..1 acceleration scaling (0 = same as speed)
 string    planner             # "" / "ompl" (collision-avoiding) | "ptp" (Pilz point-to-point)
 bool      relative            # positions are offsets to the current joints
 ---
