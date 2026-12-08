@@ -12,6 +12,14 @@ recording continues when the browser is closed.
 
 ## 1. Start the system
 
+> **mock vs real — read this first.** `mock` is a pure RViz/MoveIt **simulation**: no CANalyst-II, no
+> motors, Enable just reports "simulation: always enabled", and the demo always runs. It's for trying the
+> page and writing programs with no hardware. To drive the **physical** CR-12E you must launch **`real`**
+> (`robot:=real`, or `start_ferro.sh real`) with the CANalyst-II plugged in — only then does Enable
+> energise the drives and Communication climb to ~100 Hz. If motors won't enable from the terminal or a
+> program "runs" with no CAN, you are almost certainly in `mock`. The top-bar **mode** badge tells you
+> which you're in.
+
 ### 1.1 One command (robot + MoveIt + RViz + web page)
 
 ```bash
@@ -100,8 +108,8 @@ ros2 topic echo /ferro_web/joints_deg                    # live position/velocit
 
 | Login | Who | Can do |
 |---|---|---|
-| **Monitor** | anyone on the network (optionally protected by a viewer password) | watch: 3D robot, position / velocity / acceleration graphs, errors, connection, programs (read only) |
-| **Operator** | the robot owner (password) | everything: enable, jog, Home / Zero, teach, programs, recordings, torque data |
+| **Monitor** | anyone on the network (optionally protected by a viewer password) | watch everything (3D robot, position / velocity / acceleration graphs, errors, connection); **enable / disable**, **Home / Zero**, **E-STOP**, and **select + run existing programs** (with the global Spd / Acc). Monitor **cannot** teach, write or edit programs, jog, or record. |
+| **Operator** | the robot owner (password) | everything: enable, jog, Home / Zero, teach, write programs, recordings, torque data |
 
 Choose **Monitor** or **Operator**, type the password (letters and digits, or use the keypad) and
 press **Enter**. Only one operator has control at a time; another operator presses the
@@ -249,14 +257,22 @@ Type a **name** and press **💾 Save**. Programs are kept on the robot PC in
 
 | Control | Action |
 |---|---|
+| **Spd** | global run speed **%** (5–100) — scales *every* step's taught speed for this run |
+| **Acc** | global acceleration **%** (0–100) — `0` = acceleration follows Spd (old behaviour); a smaller value makes starts/stops gentler without slowing the whole move |
 | **Loops** | number of cycles |
 | **∞ Forever** | repeat until **■ Stop** / E-STOP |
 | **▶ Run** | run from the selected step (or from the start) |
-| **⏭ Step** | run only the selected step — use it to check a new program |
+| **⏭ Step** | run only the selected step — use it to check a new program (operator) |
 | **■ Stop** | stop the motion, hold position |
 | **★ Select on NUC** | the program the robot PC runs when started from ROS (`{"cmd":"run"}`) |
 
 The running step is highlighted green, the bar shows the progress and the line under it the loop.
+Spd and Acc are run-time only — they scale the taught speeds, they don't change the saved program.
+
+> **Run only moves a ready robot.** Run / Jog / Home / Zero / Go-to are refused when there is no live
+> connection to the robot, or the arm is not ready (not enabled). On the **real** arm that means the
+> program will **not** silently run with the CANalyst-II unplugged — it returns *"robot not ready —
+> press Enable first."* In **mock** the arm is always ready, so the demo always runs.
 
 ### 7.4 Demo programs
 

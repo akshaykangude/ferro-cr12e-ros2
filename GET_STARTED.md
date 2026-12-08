@@ -121,6 +121,8 @@ Full list of topics, commands and Python examples: **[`src/ferro_web/web/INTERFA
 
 | Problem | Fix |
 |---|---|
+| Motors won't **enable** from the terminal / a program **runs with no CAN** / Enable says "simulation: always enabled" | You're in **mock** (simulation). Launch **`real`**: `bash ~/ferro_humble_ws/run/start_ferro.sh real` with the CANalyst-II plugged in. Check the top-bar **mode** badge. |
+| Run / Jog / Home refused: *"robot not ready — press Enable first"* | On the real arm, press **Enable** first (and make sure `can_doctor` sees the six drives). This guard is intentional — it stops motion commands going nowhere when the CAN link is down. |
 | `Package 'ferro_web' not found` | `source ~/ferro_humble_ws/install/setup.bash` in that terminal (every terminal needs it + `export ROS_DOMAIN_ID=7`) |
 | Web page shows `{"error":"not found"}` | restart the launch and reload the browser (Ctrl+Shift+R) |
 | 3D view: "model not available" | the robot launch (RViz) must be running |

@@ -1,4 +1,4 @@
-# FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v3.0.5
+# FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v3.0.6
 
 This is the **web-application / UI-UX** copy of the FERRO ROS 2 Humble workspace. It is a
 **reduced package set** focused on two things: **edit the operator web page (front end)** and
@@ -56,11 +56,19 @@ This opens both the back end and the front end:
 - **RViz** — with the MoveIt **MotionPlanning** panel: plan and execute live, using the robot's **URDF +
   SRDF** (named poses `zero` / `ready`).
 - **Web portal** — **http://localhost:8090** (opens automatically; from another PC: `http://<this-PC-IP>:8090`).
-  Live 3D robot, position / velocity / acceleration / torque graphs, jog, teach pendant, recorder.
-  Operator password: `src/ferro_web/config/ferro_web.yaml`.
+  Live 3D robot; position / velocity / acceleration / torque graphs; **Joint / TCP (X Y Z · R P Y) /
+  Go-to** jog; teach pendant; recorder; program run with a **global speed % and acceleration %**.
+  Two logins — **Monitor** (watch + enable/disable + run existing programs) and **Operator** (full
+  control). Passwords: `src/ferro_web/config/ferro_web.yaml`.
 
 Move the arm in the web page and watch RViz follow; plan in RViz and watch the web portal follow.
-For the real arm, check the six drives first (moves nothing): `ros2 run ferro_driver can_doctor`.
+
+> **mock vs real:** `mock` (the default) is an RViz/MoveIt simulation — no CANalyst-II, no motors,
+> Enable is simulated. Launch **`real`** with the adapter plugged in to drive the physical arm. On the
+> real arm, Run / Jog / Home / Zero are refused until the robot is enabled and the CAN link is live, so a
+> program never silently runs with the adapter unplugged. Check the six drives first (moves nothing):
+> `ros2 run ferro_driver can_doctor`.
+
 Press **Ctrl+C** in the terminal to stop everything.
 
 ### Step 3 — URDF and SRDF files

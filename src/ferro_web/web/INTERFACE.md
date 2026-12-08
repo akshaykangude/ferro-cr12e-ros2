@@ -116,11 +116,11 @@ Publish one JSON object on **`/ferro_web/command`** (`std_msgs/msg/String`). Add
 | `list_programs` | — | reply `data` = all programs |
 | `delete_program` | `program` | delete it |
 | `select` | `program` | the program the NUC runs (kept after a reboot) |
-| `run` | `program` (optional: selected), `loops` (0 = forever), `start` | run on the NUC |
+| `run` | `program` (optional: selected), `loops` (0 = forever), `start`, `speed_scale` 0.05–1.0, `accel` 0–1.0 (0 = follow speed) | run on the NUC; `speed_scale` scales every step's speed, `accel` sets acceleration separately |
 | `step` | `program`, `start` | run one step only |
 | `stop_program` | — | stop the running program |
 
-If `program` is left out, the **selected** program is used. Commands are refused while another motion or program is running (`"ok": false, "msg": "busy"`); send `stop` first.
+If `program` is left out, the **selected** program is used. Commands are refused while another motion or program is running (`"ok": false, "msg": "busy"`); send `stop` first. Motion commands (`run`, `jog`, `jog_tcp`, `goto`, `goto_pose`, `home`, `zero`) are also refused when the robot is not ready — no live connection, or not enabled (`"ok": false, "msg": "robot not ready - press Enable first ..."`); send `enable` first. In `mock` the robot is always ready.
 
 ### Send from the terminal
 
@@ -133,7 +133,7 @@ ros2 topic pub --once /ferro_web/command std_msgs/msg/String '{data: "{\"cmd\":\
 ros2 topic pub --once /ferro_web/command std_msgs/msg/String '{data: "{\"cmd\":\"set_point\",\"program\":\"Recipe_A\",\"point\":\"P1\",\"joints_deg\":[0,-20,45,0,30,0]}"}'
 ros2 topic pub --once /ferro_web/command std_msgs/msg/String '{data: "{\"cmd\":\"teach\",\"program\":\"Recipe_A\",\"point\":\"P2\"}"}'
 ros2 topic pub --once /ferro_web/command std_msgs/msg/String '{data: "{\"cmd\":\"select\",\"program\":\"Recipe_A\"}"}'
-ros2 topic pub --once /ferro_web/command std_msgs/msg/String '{data: "{\"cmd\":\"run\",\"loops\":3}"}'
+ros2 topic pub --once /ferro_web/command std_msgs/msg/String '{data: "{\"cmd\":\"run\",\"loops\":3,\"speed_scale\":0.5,\"accel\":0.3}"}'
 ros2 topic echo /ferro_web/result --field data
 ```
 
