@@ -198,11 +198,18 @@ def make_handler(core, web_dir, rate, title, model_info=None, mesh_bytes=None):
                 if u.path == "/api/take_control":
                     ok, msg = core.take_control(tok)
                     return self._send(200 if ok else 403, {"ok": ok, "msg": msg})
-                ok, msg = core.can_control(tok)
-                # STOP / E-STOP are always accepted from any logged-in operator
-                if not ok and not (u.path in ("/api/cmd/stop", "/api/cmd/estop", "/api/program/stop")
-                                   and core.role(tok) == "operator"):
-                    return self._send(403, {"ok": False, "msg": msg})
+                # Monitor (viewer) may ALSO: enable/disable, fault reset, stop/e-stop, home/zero,
+                # and select / run / stop an EXISTING program. Monitor may NOT jog, teach or edit programs.
+                MON_OK = {"/api/cmd/enable", "/api/cmd/disable", "/api/cmd/fault_reset", "/api/cmd/stop",
+                          "/api/cmd/estop", "/api/home", "/api/zero",
+                          "/api/program/run", "/api/program/stop", "/api/program/select"}
+                if u.path in MON_OK:
+                    if core.role(tok) is None:
+                        return self._send(401, {"ok": False, "msg": "login required"})
+                else:
+                    ok, msg = core.can_control(tok)
+                    if not ok:
+                        return self._send(403, {"ok": False, "msg": msg})
                 if u.path.startswith("/api/cmd/"):
                     ok, msg = core.trigger(u.path.rsplit("/", 1)[1])
                 elif u.path == "/api/jog":

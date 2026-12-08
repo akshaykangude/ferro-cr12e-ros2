@@ -195,7 +195,7 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
       <div class="pad" id="pad"></div>
     </div>
     <button class="btn pri" style="width:100%;padding:12px" id="loginBtn">Enter</button>
-    <p class="mut" style="text-align:center;margin-top:12px;font-size:12px" id="lgMsg">Monitor: live data only · Operator: jog, teach, run, recordings (password)</p>
+    <p class="mut" style="text-align:center;margin-top:12px;font-size:12px" id="lgMsg">Monitor: watch + run recipes + enable/disable · Operator: also jog, teach, edit programs, recordings (password)</p>
   </div>
 </div>
 
@@ -213,7 +213,7 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
     <div class="pill mono" id="tMode">mode —</div>
     <div class="pill" id="ctlPill" style="cursor:pointer" title="Operator control"><span class="dot" id="dCtl"></span><span id="tCtl">viewer</span></div>
     <button class="pill" id="logout" title="Log out">⎋</button>
-    <button id="estop" class="ctl" title="Quick stop + disable all drives">E-STOP</button>
+    <button id="estop" class="mon" title="Quick stop + disable all drives">E-STOP</button>
   </header>
   <nav id="nav">
     <button data-p="overview" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Overview</button>
@@ -236,7 +236,7 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
         <div class="card kpi" style="--glow:rgba(239,68,68,.18)"><h3>Errors · 24 h</h3><div class="v mono" id="kErr">—</div><div class="s" id="kErrS">&nbsp;</div></div>
         <div class="card kpi" style="--glow:rgba(167,139,250,.2)"><h3>Program</h3><div class="v" id="kProg" style="font-size:18px">idle</div><div class="s" id="kProgS">&nbsp;</div></div>
       </div>
-      <div class="card ctl" style="margin-bottom:14px;padding:10px 14px">
+      <div class="card mon" style="margin-bottom:14px;padding:10px 14px">
         <div class="row"><b style="margin-right:6px">Quick move</b>
           <button class="btn ok sm" data-cmd="enable">⏻ Enable</button>
           <button class="btn sm" data-q="home" title="named pose 'ready' (set home_pose in ferro_web.yaml)">⌂ Home</button>
@@ -291,7 +291,7 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
 
     <!-- =================== JOG -->
     <section class="page" id="p-jog">
-      <div class="lock">Monitor login — jog needs an operator login.</div>
+      <div class="lock">Monitor login — jogging needs an operator login. Use the Overview for Enable / Home / Zero / Stop, or the Program tab to run a recipe.</div>
       <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(260px,1fr)">
         <div class="card">
           <h2>Jog <div class="seg" id="jogMode"><button data-m="joint" class="on">Joint</button><button data-m="tcp">TCP · X Y Z / R P Y</button><button data-m="goto">Go to</button></div>
@@ -349,7 +349,7 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
 
     <!-- =================== PROGRAM -->
     <section class="page" id="p-program">
-      <div class="lock">Monitor login — you can view programs; teaching and running needs an operator login.</div>
+      <div class="lock">Monitor login — you can select and <b>run</b> existing programs and enable/disable. Making or editing programs needs an operator login.</div>
       <div class="card" style="margin-bottom:14px">
         <div class="row">
           <span class="mut">Program</span>
@@ -361,11 +361,11 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
           <button class="btn sm ctl" id="pSel" title="the program the NUC runs (also from ROS: {&quot;cmd&quot;:&quot;run&quot;})">★ Select on NUC</button>
           <span class="tag acc" id="selTag" style="display:none"></span>
           <div class="grow"></div>
-          <span class="mut ctl">Loops</span><input id="loops" type="number" min="1" value="1" style="width:70px" class="ctl">
-          <label class="ctl row" style="gap:6px;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:9px" title="repeat until Stop / E-STOP"><input type="checkbox" id="loopInf" style="width:18px;height:18px;accent-color:var(--acc)"> ∞ Forever</label>
-          <button class="btn ok ctl" id="pRun">▶ Run</button>
+          <span class="mut mon">Loops</span><input id="loops" type="number" min="1" value="1" style="width:70px" class="mon">
+          <label class="mon row" style="gap:6px;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:9px" title="repeat until Stop / E-STOP"><input type="checkbox" id="loopInf" style="width:18px;height:18px;accent-color:var(--acc)"> ∞ Forever</label>
+          <button class="btn ok mon" id="pRun">▶ Run</button>
           <button class="btn ctl" id="pStep" title="run the selected step only">⏭ Step</button>
-          <button class="btn bad ctl" id="pStop">■ Stop</button>
+          <button class="btn bad mon" id="pStop">■ Stop</button>
         </div>
         <div class="prog-bar"><i id="progBar"></i></div>
         <div class="mut" style="font-size:12px;margin-top:6px" id="runMsg">idle</div>
@@ -727,9 +727,10 @@ async function saveProg(){prog.name=$("#progName").value.trim();if(!/^[A-Za-z0-9
   const r=await API.post("/api/program/save",prog);if(!r.ok){toast("✗ "+(r.msg||"save failed"),"bad");return false}toast("✓ saved "+prog.name,"ok");loadProgList(prog.name);return true}
 $("#pSave").onclick=saveProg;
 $("#pDel").onclick=async()=>{const n=$("#progSel").value;if(!n)return;if(!confirm("Delete program "+n+"?"))return;await API.post("/api/program/delete",{name:n});$("#pNew").onclick();loadProgList("")};
-async function runProg(single){if(!(await saveProg()))return;const r=await API.post("/api/program/run",{name:prog.name,loops:$("#loopInf").checked&&!single?0:Math.max(1,+$("#loops").value||1),start:single?Math.max(0,selStep):Math.max(0,selStep),single});
+async function runProg(single){if(role==="operator"){if(!(await saveProg()))return}else if(!prog.name){toast("select a program first","bad");return}
+  const r=await API.post("/api/program/run",{name:prog.name,loops:$("#loopInf").checked&&!single?0:Math.max(1,+$("#loops").value||1),start:single?Math.max(0,selStep):Math.max(0,selStep),single});
   toast((r.ok?"▶ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad")}
-$("#pRun").onclick=()=>{selStep=selStep<0?0:selStep;runProg(false)};
+$("#pRun").onclick=()=>{if(role!=="operator")selStep=0;else selStep=selStep<0?0:selStep;runProg(false)};
 $("#pStep").onclick=()=>{if(selStep<0)selStep=0;runProg(true)};
 $("#loopInf").onchange=()=>{$("#loops").disabled=$("#loopInf").checked};
 $("#pStop").onclick=async()=>{const r=await API.post("/api/program/stop");toast("■ stop "+(r.msg||""),r.ok?"ok":"bad")};
