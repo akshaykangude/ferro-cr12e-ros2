@@ -216,8 +216,8 @@ drilling / deburring, grinding, touch probe, welding torch. Selecting a tool set
 
 The chosen tool and its offset (mm) are shown next to the selector. Changing the tool is an **operator**
 action; a monitor sees the active tool but cannot change it. Tool offsets live in `ferro_web/core.py`
-(`TOOLS`) and mirror the Windows app. *Cartesian jog rotations still pivot about the flange; absolute
-TCP moves use the tool tip.*
+(`TOOLS`) and mirror the Windows app. *With a tool selected, TCP-jog rotations pivot about the tool tip,
+and linear jogs and absolute TCP moves use the tool tip too.*
 
 ### 6.1 Joint
 
