@@ -14,14 +14,14 @@ WS="${FERRO_WS:-$HOME/ferro_humble_ws}"
 grep -q "22.04" /etc/os-release || { echo "!! expected Ubuntu 22.04 (ROS 2 Humble). Found: $(grep PRETTY /etc/os-release)"; exit 1; }
 [ -f /opt/ros/humble/setup.bash ] || { echo "!! ROS 2 Humble not found in /opt/ros/humble - install ros-humble-desktop first"; exit 1; }
 
-say "ROS 2 Humble packages: MoveIt 2, ros2_control, Gazebo Fortress bridge, tools"
+say "ROS 2 Humble packages: MoveIt 2, ros2_control, RViz, CAN tools"
 sudo apt-get update
 sudo apt-get install -y \
   ros-$ROS_DISTRO-xacro ros-$ROS_DISTRO-joint-state-publisher-gui ros-$ROS_DISTRO-robot-state-publisher \
+  ros-$ROS_DISTRO-rviz2 \
   ros-$ROS_DISTRO-ros2-control ros-$ROS_DISTRO-ros2-controllers \
   ros-$ROS_DISTRO-moveit ros-$ROS_DISTRO-moveit-planners-ompl ros-$ROS_DISTRO-pilz-industrial-motion-planner \
   ros-$ROS_DISTRO-moveit-configs-utils \
-  ros-$ROS_DISTRO-ros-gz ros-$ROS_DISTRO-ign-ros2-control \
   python3-colcon-common-extensions python3-rosdep python3-pip \
   python3-numpy python3-yaml python3-usb python3-pyqt5 python3-pyqtgraph \
   libusb-1.0-0 usbutils rsync git python3-matplotlib

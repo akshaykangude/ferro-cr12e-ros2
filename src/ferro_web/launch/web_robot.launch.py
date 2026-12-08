@@ -9,7 +9,7 @@
 Then open http://localhost:8090 (or http://<this-PC-IP>:8090 from another PC / tablet).
 """
 import os
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, TimerAction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -25,7 +25,14 @@ def _robot(context):
     if robot not in files:
         return []
     pkg, f = files[robot]
-    path = os.path.join(get_package_share_directory(pkg), "launch", f)
+    try:
+        share = get_package_share_directory(pkg)
+    except PackageNotFoundError:
+        print("\n[ferro_web] robot:=%s needs the '%s' package, which is not in this workspace.\n"
+              "            This repository supports robot:=mock (RViz + MoveIt) and robot:=real "
+              "(CANalyst-II).\n            Gazebo (gz) is in the full FERRO_Product workspace.\n" % (robot, pkg))
+        return []
+    path = os.path.join(share, "launch", f)
     return [IncludeLaunchDescription(PythonLaunchDescriptionSource(path), launch_arguments=dict({"rviz": rviz}, **{k: v for k, v in context.launch_configurations.items()
         if k in ("offsets_file", "limits_file", "transport", "require_calibration", "ee")}).items())]
 

@@ -273,6 +273,30 @@ class RosInterface:
         threading.Thread(target=work, daemon=True).start()     # motions block: never block the executor
 
 
+def _seed_demo_programs(core, log):
+    """On first run, copy the bundled demo programs into the data dir so the web page shows them."""
+    import glob
+    import shutil
+    try:
+        from ament_index_python.packages import get_package_share_directory
+        demo = os.path.join(get_package_share_directory("ferro_web"), "demo")
+    except Exception:       # noqa: BLE001  (running from source tree)
+        demo = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "demo")
+    if not os.path.isdir(demo):
+        return
+    n = 0
+    for f in glob.glob(os.path.join(demo, "*.json")):
+        dst = os.path.join(core.prog_dir, os.path.basename(f))
+        if not os.path.exists(dst):
+            try:
+                shutil.copy(f, dst)
+                n += 1
+            except OSError:
+                pass
+    if n:
+        log.info("seeded %d demo program(s) into %s" % (n, core.prog_dir))
+
+
 def web_dir():
     try:
         from ament_index_python.packages import get_package_share_directory
@@ -300,6 +324,7 @@ def main():
                 home_pose=g["home_pose"], log=log.info)
     if g["operator_pin"] in ("1234", "") and g["allow_control"]:
         log.warn("operator_pin is the default 1234 - set your own in config/ferro_web.yaml")
+    _seed_demo_programs(core, log)
     RosInterface(node, core, float(g["rate"]), g["ros_commands"] and g["allow_control"])
     srv = serve(core, web_dir(), g["host"], int(g["port"]), float(g["rate"]), g["title"],
                 link.model_info, link.mesh_bytes)
