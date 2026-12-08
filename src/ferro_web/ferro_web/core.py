@@ -430,10 +430,23 @@ class Core:
             xyz["xyz".index(axis)] = d * min(st, self.max_jog_mm) / 1000.0
         else:
             rpy["xyz".index(axis[1])] = math.radians(d * min(st, self.max_jog))
+            if self.tool != "none":
+                # pivot the rotation about the TOOL TIP, not the flange: the flange also translates by
+                # (I - dR) * v, where v is the tool offset expressed in the jog frame (tool or base).
+                dq = rpy_to_quat(*rpy)
+                t, _ = self._tool_tf()
+                v = t
+                if not tool_frame:
+                    tcp = (self.link.snapshot() or {}).get("tcp")
+                    v = quat_rot(tcp["quat"], t) if tcp and tcp.get("quat") else None
+                if v is not None:
+                    r = quat_rot(dq, v)
+                    xyz = [v[i] - r[i] for i in range(3)]
         return self._motion(lambda: self.link.move_pose(xyz, rpy_to_quat(*rpy), True, bool(tool_frame), bool(linear),
                                                         self._speed(speed)),
-                            "TCP %s %+g %s (%s)" % (axis.upper(), d * st, "mm" if axis in "xyz" else "deg",
-                                                    "tool" if tool_frame else "base"))
+                            "TCP %s %+g %s (%s%s)" % (axis.upper(), d * st, "mm" if axis in "xyz" else "deg",
+                                                      "tool" if tool_frame else "base",
+                                                      "" if self.tool == "none" or axis in "xyz" else ", about tool tip"))
 
     def goto_pose(self, xyz_mm, rpy_deg, speed, linear=False):
         """Move the TCP to an absolute pose in the base frame: x y z mm, roll pitch yaw deg."""
