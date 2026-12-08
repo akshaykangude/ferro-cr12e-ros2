@@ -242,7 +242,7 @@ class Core:
         return {
             "t": round(time.time(), 3), "uptime": round(time.time() - self.t0),
             "mode": s.get("mode", "unknown"), "ready": bool(s.get("ready")), "moving": bool(s.get("moving")),
-            "enabled": bool(drives) and all(d["enabled"] for d in drives),
+            "enabled": (all(d["enabled"] for d in drives) if drives else bool(s.get("ready"))),
             "fault": any(d["fault"] for d in drives), "message": s.get("message", ""),
             "joints": ["J%s" % n.split("_")[-1] if n.startswith("joint_") else n for n in names],
             "pos": [_deg(x) for x in pos], "vel": [_deg(x) for x in vel], "acc": [_deg(x) for x in acc],
@@ -279,6 +279,21 @@ class Core:
             self._stop_run.set()
         return self._result(*self.link.trigger(name), name)
 
+    def _ready_guard(self):
+        """Refuse motion when the robot can't actually move: no connection, or not ready/enabled.
+        In simulation ready is always true; on the real arm ready means the driver is armed (CAN up
+        + drives enabled), so this blocks programs/jog when the CANalyst-II is not connected."""
+        s = self.link.snapshot()
+        links = s.get("links") or {}
+        live = (links.get("api", {}).get("ok") or links.get("joint_states", {}).get("ok")
+                or links.get("driver", {}).get("ok"))
+        if not live:
+            return False, "no connection to the robot - is the launch running? (real arm: connect the CANalyst-II)"
+        if not s.get("ready"):
+            return False, ("robot not ready - press Enable first"
+                           " (real arm: check the CANalyst-II / run 'ros2 run ferro_driver can_doctor')")
+        return True, ""
+
     def jog(self, joint, direction, step_deg, speed):
         n = len(self.link.snapshot().get("position") or []) or 6
         try:
@@ -290,6 +305,9 @@ class Core:
         st = min(st, self.max_jog)
         if self.run["running"]:
             return False, "program running"
+        ok, why = self._ready_guard()
+        if not ok:
+            return False, why
         if not self.motion_lock.acquire(blocking=False):
             return False, "busy - previous jog still running"
         try:
@@ -301,6 +319,9 @@ class Core:
             self.motion_lock.release()
 
     def home(self, speed):
+        ok, why = self._ready_guard()
+        if not ok:
+            return False, why
         if not self.motion_lock.acquire(blocking=False):
             return False, "busy"
         try:
@@ -311,6 +332,9 @@ class Core:
     def _motion(self, fn, what):
         if self.run["running"]:
             return False, "program running"
+        ok, why = self._ready_guard()
+        if not ok:
+            return False, why
         if not self.motion_lock.acquire(blocking=False):
             return False, "busy - previous move still running"
         try:
@@ -353,6 +377,9 @@ class Core:
     def zero(self, speed):
         if self.run["running"]:
             return False, "program running"
+        ok, why = self._ready_guard()
+        if not ok:
+            return False, why
         if not self.motion_lock.acquire(blocking=False):
             return False, "busy"
         try:
@@ -368,6 +395,9 @@ class Core:
             return False, "bad point"
         if len(q) != n:
             return False, "point has %d joints, robot has %d" % (len(q), n)
+        ok, why = self._ready_guard()
+        if not ok:
+            return False, why
         if not self.motion_lock.acquire(blocking=False):
             return False, "busy"
         try:
@@ -454,6 +484,9 @@ class Core:
     def run_program(self, prog, loops=1, start=0, single=False):
         if self.run["running"]:
             return False, "already running"
+        ok, why = self._ready_guard()
+        if not ok:
+            return False, why
         if not self.motion_lock.acquire(blocking=False):
             return False, "busy"
         pts = prog.get("points") or {}
