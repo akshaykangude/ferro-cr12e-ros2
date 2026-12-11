@@ -1,13 +1,13 @@
 ---
 title: FERRO Robotic Arm – Technical Manual
-subtitle: Honpine CR-12E-C00 on ROS 2 Jazzy – nodes, interfaces, CAN communication, SDK and operation
+subtitle: Ferro 14R-12P-CAN on ROS 2 Jazzy – nodes, interfaces, CAN communication, SDK and operation
 version: 1.0 – November 2026
 author: Akshay Kangude
 ---
 
 # 1. About this manual
 
-This manual describes the **FERRO** software stack for the Honpine **CR-12E-C00** six-axis collaborative arm. It is written for three readers:
+This manual describes the **FERRO** software stack for the **Ferro 14R-12P-CAN** six-axis collaborative arm. It is written for three readers:
 
 - **Operators** who start the system, jog the arm and run programs (chapters 3, 4, 10, 15).
 - **Integrators** who connect PLCs, PCs, vision or their own ROS nodes (chapters 8, 9, 11, 12).
@@ -24,7 +24,7 @@ Conventions used throughout:
 | CAN numbers | hexadecimal with `0x` prefix; object dictionary entries as `index:sub`, e.g. `0x607D:01` |
 | zero pose | all joints 0° = arm standing straight up (figure 5-1) |
 
-> **Safety first.** The CR-12E is an industrial robot. Read chapter 2 before any motion on the real arm. Software limits, guards and collision checks in this stack reduce risk; they do not replace a risk assessment, a hard-wired emergency stop or a safety-rated controller.
+> **Safety first.** The Ferro 14R-12P-CAN is an industrial robot. Read chapter 2 before any motion on the real arm. Software limits, guards and collision checks in this stack reduce risk; they do not replace a risk assessment, a hard-wired emergency stop or a safety-rated controller.
 
 # 2. Safety
 
@@ -77,7 +77,7 @@ One robot description drives every back-end with the same controllers, MoveIt co
 
 | item | value |
 |---|---|
-| robot | Honpine CR-12E-C00, 6 revolute joints, mass 36.0 kg (catalogue weight, matched by the URDF inertias) |
+| robot | Ferro 14R-12P-CAN, 6 revolute joints, mass 36.0 kg (catalogue weight, matched by the URDF inertias) |
 | joints 1–3 | HTS-32-101 hollow-shaft modules, gear ratio 101, rated torque 281 N·m, start/stop torque 433 N·m, 120 °/s |
 | joints 4–6 | HTS-17-101 modules, gear ratio 101, rated torque 51 N·m, start/stop torque 70 N·m, 180 °/s |
 | encoder | 131 072 counts per motor revolution (17 bit), position read from `0x6064` |
@@ -85,7 +85,7 @@ One robot description drives every back-end with the same controllers, MoveIt co
 | fieldbus | CANopen CiA-301 / CiA-402, 1 Mbit/s, two buses |
 | PC interface | CANalyst-II USB-CAN adapter (USB ID `04d8:0053`), two channels |
 | reach (model) | ≈ 1.28 m from the J2 axis to the flange along the arm (0.595 + 0.5715 + 0.115 m) |
-| payload | see the Honpine datasheet for the rated payload of the CR-12E |
+| payload | see the Ferro 14R-12P-CAN datasheet for the rated payload of the Ferro 14R-12P-CAN |
 
 ## 3.2 Software
 
@@ -119,7 +119,7 @@ usbipd bind --busid 2-1 --force       # once (--force if another USB filter driv
 usbipd attach --wsl --busid 2-1       # every time after plugging in or rebooting
 ```
 
-Check from Ubuntu with `lsusb | grep 04d8` and the read-only `ros2 run ferro_driver can_doctor`. While the adapter is attached to WSL, Windows tools (Honpine control panel, USB-CAN Tool) cannot open it; `usbipd detach --busid 2-1` gives it back.
+Check from Ubuntu with `lsusb | grep 04d8` and the read-only `ros2 run ferro_driver can_doctor`. While the adapter is attached to WSL, Windows tools (drive control panel, USB-CAN Tool) cannot open it; `usbipd detach --busid 2-1` gives it back.
 
 ## 4.3 One-click run scripts (Windows)
 
@@ -159,7 +159,7 @@ All scripts are in `ferro_jazzy_ws\run\`. Each `.bat` opens a console that runs 
 
 ![Figure 5-1 – Zero pose and joint axes](images/pose_zero_axes.png)
 
-The model was measured from the vendor STEP file (`CR-12E-C00.stp`; joint axes from cylindrical faces) and matches the Honpine drawing to 0.01 mm. In the zero pose the arm stands straight up.
+The model was measured from the vendor STEP file (joint axes from cylindrical faces) and matches the arm drawing to 0.01 mm. In the zero pose the arm stands straight up.
 
 | joint | parent → child | origin xyz [m] (in parent frame, zero pose) | axis | range | max speed |
 |---|---|---|---|---|---|

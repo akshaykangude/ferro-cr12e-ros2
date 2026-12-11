@@ -3,7 +3,7 @@
 <package format="3">
   <name>ferro_msgs</name>
   <version>3.0.0</version>
-  <description>Messages and services for the FERRO (Honpine CR-12E) arm: driver state + high-level API</description>
+  <description>Messages and services for the Ferro 14R-12P-CAN arm: driver state + high-level API</description>
   <maintainer email="akshay@example.com">Akshay</maintainer>
   <license>Apache-2.0</license>
   <buildtool_depend>ament_cmake</buildtool_depend>

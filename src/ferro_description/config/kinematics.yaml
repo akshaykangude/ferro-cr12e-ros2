@@ -1,5 +1,5 @@
-# FERRO kinematics, measured from CR-12E-C00.stp (joint axes from cylindrical faces) and
-# matching the Honpine drawing to 0.01 mm. Zero pose = arm straight up (vertical).
+# FERRO kinematics, measured from the arm's STEP file (joint axes from cylindrical faces) and
+# matching the arm drawing to 0.01 mm. Zero pose = arm straight up (vertical).
 # Equivalent UR-style DH: d1 0.16265, a2 0.595, a3 0.5715, d4 0.1315, d5 0.115, d6 0.1145
 kinematics:
   joint_1: {xyz: [0.0, 0.0, 0.16265], axis: [0, 0, 1]}   # base mount face -> J2 axis height

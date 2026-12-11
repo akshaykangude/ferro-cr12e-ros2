@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!--
-  FERRO (Honpine CR-12E-C00) - top-level robot description.
+  Ferro 14R-12P-CAN - top-level robot description.
 
   xacro ferro.urdf.xacro  name:=ferro  prefix:=""                        (multi-robot: prefix:=left_)
         ros2_control_mode:=mock|gz|real|isaac|none

@@ -1,4 +1,4 @@
-# State of one Honpine CiA-402 joint drive (published by ferro_driver/can_bridge).
+# State of one Ferro 14R-12P-CAN CiA-402 joint drive (published by ferro_driver/can_bridge).
 # Joint-side SI units unless noted. NaN = object not supported / not read yet.
 string  joint            # joint name in the URDF (joint_1 ... joint_6)
 uint8   channel          # 0 = CAN1, 1 = CAN2

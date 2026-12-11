@@ -90,7 +90,7 @@ URDF="install/ferro_description/share/ferro_description/urdf"
 SRDF="install/ferro_moveit_config/share/ferro_moveit_config/config/ferro.srdf.xacro"
 CFG="install/ferro_web/share/ferro_web/config/ferro_web.yaml"
 cat > "$OUT/README_RELEASE.md" <<EOF
-# FERRO — Honpine CR-12E-C00 · ROS 2 Humble release v${VER}
+# FERRO — Ferro 14R-12P-CAN · ROS 2 Humble release v${VER}
 
 A ready-to-run FERRO robot stack: real arm (CANalyst-II) or simulation, MoveIt planner, RViz and a
 browser operator station (live 3D, graphs, jog, teach pendant, recorder). Build your own ROS 2 nodes

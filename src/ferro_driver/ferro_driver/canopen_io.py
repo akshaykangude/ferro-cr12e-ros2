@@ -1,7 +1,7 @@
 """
-canopen_io - CANopen CiA-402 SDO engine for the Honpine joint drives.
+canopen_io - CANopen CiA-402 SDO engine for the Ferro 14R-12P-CAN joint drives.
 
-This is the SAME engine that was bench-tested with honpine_jog_app.py / honpine_control_panel.py
+This is the SAME engine that was bench-tested with the earlier jog / control-panel bench tools
 on the real arm (CANalyst-II, CAN1 = nodes 1-3, CAN2 = nodes 4-6, 1 Mbit/s), packaged for ROS 2:
   CanalystTransport  CANalyst-II via canalystii + pyusb (both channels)
   SimTransport       simulated drives (no hardware), same protocol

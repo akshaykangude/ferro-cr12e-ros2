@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-can_bridge - ROS 2 driver for the real FERRO arm (Honpine CR-12E-C00, CANalyst-II, CANopen CiA-402).
+can_bridge - ROS 2 driver for the real FERRO arm (Ferro 14R-12P-CAN, CANalyst-II, CANopen CiA-402).
 
       ros2_control (topic_based_ros2_control/TopicBasedSystem)
          |  /ferro_hw/joint_commands  (sensor_msgs/JointState, position, rad)
@@ -172,7 +172,7 @@ class CanBridge(Node):
             except Exception as e:
                 self.get_logger().fatal(
                     "cannot open CANalyst-II: %s\n  WSL: usbipd attach --wsl --busid <id> (PowerShell admin),"
-                    " udev rule installed?  Close honpine_control_panel / USB-CAN Tool. "
+                    " udev rule installed?  Close the drive control panel / USB-CAN Tool. "
                     "Run 'ros2 run ferro_driver can_doctor' to diagnose." % e)
                 raise
         self.bus = Bus(t)

@@ -1,8 +1,8 @@
-# Limits from the Honpine catalogue at ratio 101:
+# Limits from the Ferro 14R-12P-CAN catalogue at ratio 101:
 #   HTS-32-101 (J1-J3): rated 281 N*m, start/stop max 433 N*m, max speed 29.7 rpm (3.11 rad/s)
 #   HTS-17-101 (J4-J6): rated  51 N*m, start/stop max  70 N*m, max speed 49.5 rpm (5.18 rad/s)
 # Velocity limits below are the conservative rated speeds. Position limits: +-360 deg except
-# the elbow (+-160 deg, self-collision). Tighten here if Honpine gives other travel limits.
+# the elbow (+-160 deg, self-collision). Tighten here if the datasheet gives other travel limits.
 #
 # >>> THIS FILE IS THE JOINT WINDOW (master table). After editing, rebuild (colcon build) - it is
 # >>> enforced in: MoveIt planning, SDK/CLI/REST/jog checks, ros2_control (enforce_command_limits,

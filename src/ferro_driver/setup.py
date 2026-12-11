@@ -15,7 +15,7 @@ setup(
     zip_safe=True,
     maintainer="Akshay",
     maintainer_email="akshay@example.com",
-    description="Real-arm driver for FERRO (Honpine CR-12E): CANalyst-II CANopen bridge + CAN doctor",
+    description="Real-arm driver for Ferro 14R-12P-CAN: CANalyst-II CANopen bridge + CAN doctor",
     license="Apache-2.0",
     entry_points={"console_scripts": [
         "can_bridge = ferro_driver.can_bridge:main",

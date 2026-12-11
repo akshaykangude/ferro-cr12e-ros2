@@ -1,5 +1,5 @@
-# FERRO (Honpine CR-12E-C00) mass properties - generated from the vendor STEP (278 solids,
-# exact volume inertia per solid) + Honpine catalogue module masses (HTS-32 6.85 kg x3,
+# Ferro 14R-12P-CAN mass properties - generated from the vendor STEP (278 solids,
+# exact volume inertia per solid) + Ferro 14R-12P-CAN catalogue module masses (HTS-32 6.85 kg x3,
 # HTS-17 2.00 kg x3, 75% housing / 25% output side). Total = 36.0 kg (official weight).
 # Frames: link frames, zero pose = arm straight up. Units: kg, m, kg*m^2.
 inertia:

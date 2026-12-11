@@ -1,6 +1,6 @@
-# FERRO – Honpine CR-12E-C00 for ROS 2 Jazzy
+# Ferro 14R-12P-CAN for ROS 2 Jazzy
 
-The URDF was built from the Honpine STEP file and checked against the drawing to within 0.01 mm. Each link has a real CAD mesh, and the inertias give 36 kg in total, matching the catalog weight. One robot description drives four back-ends with the same controllers and the same MoveIt config:
+The URDF was built from the Ferro 14R-12P-CAN STEP file and checked against the drawing to within 0.01 mm. Each link has a real CAD mesh, and the inertias give 36 kg in total, matching the catalog weight. One robot description drives four back-ends with the same controllers and the same MoveIt config:
 
 | mode | command | what runs |
 |---|---|---|
@@ -66,7 +66,7 @@ usbipd attach --wsl --busid 2-3          # every time after plugging in / reboot
 
 To check it from Ubuntu, run `lsusb | grep 04d8`, then `ros2 run ferro_driver can_doctor`. The doctor is the read-only check from earlier: it tests both channels and all 6 drives and never enables a drive.
 
-While the adapter is attached to WSL, the Windows apps (honpine_control_panel, USB-CAN Tool) cannot open it. Use `usbipd detach --busid 2-3` to give it back to Windows.
+While the adapter is attached to WSL, the Windows apps (drive control panel, USB-CAN Tool) cannot open it. Use `usbipd detach --busid 2-3` to give it back to Windows.
 
 ## 1b. Joint window (locked limits)
 

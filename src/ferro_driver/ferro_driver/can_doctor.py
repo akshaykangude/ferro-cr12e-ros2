@@ -259,7 +259,7 @@ SIZE = {"u8": 1, "i8": 1, "u16": 2, "i16": 2, "u32": 4, "i32": 4}
 
 # ================================================================== start
 log("=" * 78)
-log(" MASTER CAN DOCTOR  -  Honpine CR-12E  -  %s" % datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+log(" MASTER CAN DOCTOR  -  Ferro 14R-12P-CAN  -  %s" % datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
 log(" expected: " + "   ".join("%s = motors %s" % (CHN[c], EXPECT[c]) for c in sorted(EXPECT)))
 log("=" * 78)
 

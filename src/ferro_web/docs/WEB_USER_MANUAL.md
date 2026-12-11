@@ -3,7 +3,7 @@
 Version 3.0.4 · ROS 2 Humble (Ubuntu 22.04) · package `ferro_web`
 
 The FERRO Operator Station is a web page served by the robot PC (NUC or Ubuntu PC) next to the
-Honpine CR-12E-C00 arm. Any browser on the plant network opens it — PC, tablet or phone. Nothing is
+Ferro 14R-12P-CAN arm. Any browser on the plant network opens it — PC, tablet or phone. Nothing is
 installed on the client. All robot logic (motion planning, programs, recordings, event log) runs on
 the robot PC; the page only displays data and sends short commands, so a running program or
 recording continues when the browser is closed.
@@ -14,7 +14,7 @@ recording continues when the browser is closed.
 
 > **mock vs real — read this first.** `mock` is a pure RViz/MoveIt **simulation**: no CANalyst-II, no
 > motors, Enable just reports "simulation: always enabled", and the demo always runs. It's for trying the
-> page and writing programs with no hardware. To drive the **physical** CR-12E you must launch **`real`**
+> page and writing programs with no hardware. To drive the **physical** Ferro 14R-12P-CAN you must launch **`real`**
 > (`robot:=real`, or `start_ferro.sh real`) with the CANalyst-II plugged in — only then does Enable
 > energise the drives and Communication climb to ~100 Hz. If motors won't enable from the terminal or a
 > program "runs" with no CAN, you are almost certainly in `mock`. The top-bar **mode** badge tells you

@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <!--
-  FERRO - Honpine CR-12E-C00 6-DOF cobot, arm macro.
+  Ferro 14R-12P-CAN 6-DOF cobot, arm macro.
   Geometry: per-link meshes cut from the vendor STEP (real CAD parts, not primitives).
   Kinematics: joint axes measured from the STEP, zero pose = arm straight up.
-  Mass/inertia: STEP volume integrals + Honpine catalogue module masses (36 kg total).
+  Mass/inertia: STEP volume integrals + Ferro 14R-12P-CAN catalogue module masses (36 kg total).
 
   Frames (REP-103/ROS-Industrial style):
     base_link   on the mounting face (C-view: 168 mm square, 4x M8 thru on 4-R25 / dia 170)

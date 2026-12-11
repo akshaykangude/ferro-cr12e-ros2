@@ -1,4 +1,4 @@
-# Pilz industrial planner (LIN / CIRC / PTP). Tool max speed of the CR-12E is 3 m/s; kept low here.
+# Pilz industrial planner (LIN / CIRC / PTP). Tool max speed of the Ferro 14R-12P-CAN is 3 m/s; kept low here.
 cartesian_limits:
   max_trans_vel: 1.0
   max_trans_acc: 2.25

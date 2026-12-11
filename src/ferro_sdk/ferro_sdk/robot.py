@@ -1,5 +1,5 @@
 """
-ferro_sdk.robot - one Python class to drive the FERRO arm (Honpine CR-12E) through ROS 2 / MoveIt 2.
+ferro_sdk.robot - one Python class to drive the FERRO arm (Ferro 14R-12P-CAN) through ROS 2 / MoveIt 2.
 
 The same code runs in every mode (mock, Gazebo, real arm, Isaac Sim):
 

@@ -1,4 +1,4 @@
-"""FERRO SDK - high-level Python API for the FERRO (Honpine CR-12E) arm on ROS 2.
+"""FERRO SDK - high-level Python API for the Ferro 14R-12P-CAN arm on ROS 2.
 
     from ferro_sdk import Ferro, Pose
 """

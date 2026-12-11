@@ -1,7 +1,7 @@
 # FERRO — Get started (web app + operate the arm)
 
 Guide for setting up the FERRO operator station on a **fresh Ubuntu 22.04 PC** and operating the
-Honpine CR-12E-C00 arm over a **CANalyst-II**. You edit the web front end, run the arm (or a
+Ferro 14R-12P-CAN arm over a **CANalyst-II**. You edit the web front end, run the arm (or a
 simulation), and build your own ROS 2 nodes on top.
 
 ---
@@ -139,7 +139,7 @@ then just type `ferro` before any `ros2 ...` command.
 
 ## This repository
 
-Public repo, ROS 2 Humble web/operator workspace for the FERRO CR-12E arm:
+Public repo, ROS 2 Humble web/operator workspace for the Ferro 14R-12P-CAN arm:
 **https://github.com/akshaykangude/ferro-cr12e-ros2**
 
 Clone it, run `setup_coworker.sh`, then `run/start_ferro.sh`. The full project (Windows app, SDK, Gazebo,

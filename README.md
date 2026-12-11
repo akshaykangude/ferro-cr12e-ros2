@@ -2,7 +2,7 @@
 
 This is the **web-application / UI-UX** copy of the FERRO ROS 2 Humble workspace. It is a
 **reduced package set** focused on two things: **edit the operator web page (front end)** and
-**operate the arm** — the real CR-12E over a CANalyst-II, or an RViz + MoveIt simulation (URDF + SRDF).
+**operate the arm** — the real Ferro 14R-12P-CAN over a CANalyst-II, or an RViz + MoveIt simulation (URDF + SRDF).
 It also exposes the `/ferro_web/*` topics so you can build your own ROS 2 nodes by subscribing and
 publishing. Gazebo, the compliance tests, the Qt monitor and the C++ examples are **not** here.
 
