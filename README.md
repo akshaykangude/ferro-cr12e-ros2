@@ -1,4 +1,17 @@
-# FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v3.0.6
+# FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v4.0.0
+
+> **New in v4.0.0 — collision detection for recipes.** A developer records a reference of a recipe (2 cycles,
+> real tool + real part on the new **GRIP** steps); Operator / Monitor run it **with or without** collision
+> detection. On a hit the arm stops and holds; after the reset (automatic or the button) the same step continues.
+> Another part weight is corrected by its gravity torque. New **Developer** login (`developer_pin` in
+> `src/ferro_web/config/ferro_web.yaml`), new **Collision** tab. Details: `src/ferro_web/docs/WEB_USER_MANUAL.md`
+> (7.4b, 7.4c). Python client without ROS: `src/ferro_sdk/examples/web_collision_client.py`.
+>
+> | version | branch |
+> |---|---|
+> | 4.0.0 (collision detection) | `test/v4.0` |
+> | 3.0.8 (tool selector, product name) | `main`, `release/v3.0.8` |
+> | 3.0.6 (Monitor role, TCP jog, global speed / accel) | `release/v3.0.6` |
 
 This is the **web-application / UI-UX** copy of the FERRO ROS 2 Humble workspace. It is a
 **reduced package set** focused on two things: **edit the operator web page (front end)** and
