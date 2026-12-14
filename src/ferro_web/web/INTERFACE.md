@@ -222,6 +222,16 @@ curl -s -X POST -H "X-Token: $TOK" $NUC/api/program/run -d '{"name":"Recipe_A","
 | `POST /api/teach` | `teach` |
 | `GET /api/programs`, `GET /api/program?name=` | `list_programs`, `get_program` |
 | `POST /api/program/{save,delete,select,run,stop}` | `save_program`, `delete_program`, `select`, `run`, `stop_program` |
+| `POST /api/program/run` + `"collision":"monitor"` | `{"cmd":"run","collision":"monitor"}` (`off` = without) |
+| `GET /api/coll?name=` | `{"cmd":"coll_info","program":"Recipe_A"}` |
+| `POST /api/coll/reset` | `{"cmd":"coll_reset"}` |
+| `GET /api/coll/curve?name=&j=0` | – (reference band + live torque of one joint) |
+| `POST /api/coll/{settings,suggest,clear}`, run with `"collision":"record"/"add"` | developer login on the web page only |
+
+Collision state is in every `/api/state` sample and in `/ferro_web/status` as `"coll"`:
+`{"mode": "off|record|monitor", "held": false, "event": "...", "need_manual": false, "auto_in": 2.1,
+"trips": 0, "dev": [6 x N*m], "lim": [6 x N*m]}`. Python example without ROS:
+`ferro_sdk/examples/web_collision_client.py`.
 
 ## 5. Network notes
 

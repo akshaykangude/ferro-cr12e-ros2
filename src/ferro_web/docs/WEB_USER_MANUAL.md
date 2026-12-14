@@ -109,7 +109,10 @@ ros2 topic echo /ferro_web/joints_deg                    # live position/velocit
 | Login | Who | Can do |
 |---|---|---|
 | **Monitor** | anyone on the network (optionally protected by a viewer password) | watch everything (3D robot, position / velocity / acceleration graphs, errors, connection); **enable / disable**, **Home / Zero**, **E-STOP**, and **select + run existing programs** (with the global Spd / Acc). Monitor **cannot** teach, write or edit programs, jog, or record. |
-| **Operator** | the robot owner (password) | everything: enable, jog, Home / Zero, teach, write programs, recordings, torque data |
+| **Operator** | the robot owner (password) | everything: enable, jog, Home / Zero, teach, write programs, recordings, torque data; run a recipe **with or without collision detection**, reset a collision stop |
+| **Developer** | integrator (own password `developer_pin`) | Operator + **record / extend the collision reference** of a recipe, **edit the collision limits**, delete a reference |
+
+Monitor may also run a recipe with collision detection ON / off and press **Reset collision**.
 
 Choose **Monitor** or **Operator**, type the password (letters and digits, or use the keypad) and
 press **Enter**. Only one operator has control at a time; another operator presses the
@@ -123,6 +126,7 @@ File: `~/ferro_humble_ws/src/ferro_web/config/ferro_web.yaml`
 ferro_web:
   ros__parameters:
     operator_pin: "ekts00332"   # operator password (letters + digits)
+    developer_pin: "ferrodev26" # developer password ("" = the operator password also opens Developer)
     viewer_pin: ""              # "" = anyone may watch; set a password to restrict Monitor
     allow_control: true         # false = monitor-only page (no motion from the web)
     max_speed: 0.25             # cap for every motion started from the web (0..1)
@@ -299,6 +303,36 @@ Spd and Acc are run-time only — they scale the taught speeds, they don't chang
 | `Demo_Small_J4zero` | J4 always 0°, all other joints within ±20° of Zero; endless-loop test |
 
 Always run a new program once with **⏭ Step** at low speed before **▶ Run**.
+
+### 7.4b GRIP step and part weight
+
+**+ GRIP** adds a gripper step: `close` / `open` (service `/ferro/gripper`; without a gripper service only the
+load is changed), **part kg** = weight the gripper holds from now on (empty = unchanged; `0` on the open step),
+and a wait time. The part weight is used by the collision detection (below).
+
+### 7.4c Collision detection (Collision tab)
+
+Same method as the Windows FERRO Studio Collision tab.
+
+1. **Developer** – Program tab → `Record reference (2 cycles)` → ▶ Run. Keep the work area clear, use the real
+   tool and put the **real part** in the gripper on the GRIP steps, so the path is trained with that load.
+   `Add reference run` records one more run on top (max 10 runs).
+2. **Operator / Monitor** – choose the recipe, `Collision: ON` → ▶ Run (or `Collision: off` to run without).
+   Collision runs always start at step 1 and use the speed of the recording (the path matches the reference).
+3. **Stop** – the motion is cancelled and the arm holds where it is; a red bar shows the joint, the torque and the
+   reference. **Reset collision & continue** (or the automatic reset after *after s*, max *max auto / min*)
+   plans the **same step again** from where the arm stands and the program continues.
+4. **Limits** (Collision tab, developer edits): per joint *Use*, *Cap %*, *Min N·m*; allowed deviation =
+   the largest of cap % × |reference|, Min N·m, noise k × recorded noise. A stop needs *confirm* samples outside
+   the band and an *impulse* (N·m·s) or more than 2 × the allowed value. **Suggest** proposes Min N·m from the
+   recorded noise (press Save). Clean cycles are added to the reference (*learn clean cycles*).
+5. **Other part weight** – change *part kg* on the GRIP step: the gravity torque of the difference is removed
+   before the comparison (URDF kinematics), no new recording needed. Changing points / speeds / steps needs a
+   new recording.
+
+Torque comes from `/ferro_driver/drive_states` (real arm, 100 Hz) or `/ferro/state` effort (simulation, 20 Hz);
+the guard samples at 50 Hz. Reference files: `~/.ferro_web/collision/<recipe>.coll.json`, limits:
+`~/.ferro_web/collision/settings.json`.
 
 ### 7.5 Program file format
 

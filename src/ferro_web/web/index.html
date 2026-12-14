@@ -172,6 +172,11 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
 @keyframes tin{from{opacity:0;transform:translateX(30px)}}
 #demo{display:none;position:fixed;left:50%;transform:translateX(-50%);top:66px;z-index:4;background:var(--amb);color:#1a0f00;font-weight:700;font-size:12px;padding:3px 12px;border-radius:0 0 10px 10px}
 .viewonly .ctl{display:none!important}
+body:not(.dev) .devo{display:none!important}
+#collBanner{display:none;margin-top:8px;padding:10px 14px;border-radius:10px;background:rgba(239,68,68,.14);border:1px solid var(--bad);color:#fecaca;font-weight:600;align-items:center;gap:12px}
+#collBanner.on{display:flex}
+#collTbl input[type=number]{width:70px}
+#collCv{width:100%;height:300px;display:block}
 .lock{display:none;padding:10px 14px;border-radius:10px;background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.35);color:var(--amb);margin-bottom:12px}
 .viewonly .lock{display:block}
 </style>
@@ -189,13 +194,14 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
     <div class="seg" style="width:100%;display:flex" id="roleSeg">
       <button class="on" data-r="viewer" style="flex:1">Monitor</button>
       <button data-r="operator" style="flex:1">Operator</button>
+      <button data-r="developer" style="flex:1" title="operator + record collision references, edit limits">Developer</button>
     </div>
     <div id="pinArea">
       <input id="pinIn" type="password" autocomplete="current-password" placeholder="password" style="width:100%;margin-top:14px;font-size:18px;text-align:center;letter-spacing:.2em">
       <div class="pad" id="pad"></div>
     </div>
     <button class="btn pri" style="width:100%;padding:12px" id="loginBtn">Enter</button>
-    <p class="mut" style="text-align:center;margin-top:12px;font-size:12px" id="lgMsg">Monitor: watch + run recipes + enable/disable · Operator: also jog, teach, edit programs, recordings (password)</p>
+    <p class="mut" style="text-align:center;margin-top:12px;font-size:12px" id="lgMsg">Monitor: watch + run recipes + enable/disable · Operator: also jog, teach, edit programs, recordings (password) · Developer: also train collision references + limits (own password)</p>
   </div>
 </div>
 
@@ -220,6 +226,7 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
     <button data-p="graphs"><svg viewBox="0 0 24 24"><path d="M3 20h18M4 16l5-6 4 4 7-9"/></svg>Graphs</button>
     <button data-p="jog" class="ctl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5M9 5l3-3 3 3M9 19l3 3 3-3"/></svg>Jog</button>
     <button data-p="program"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>Program</button>
+    <button data-p="coll"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Collision</button>
     <button data-p="errors"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>Errors<span class="badge" id="errBadge"></span></button>
     <button data-p="api"><svg viewBox="0 0 24 24"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M14 4l-4 16"/></svg>API</button>
     <button data-p="conn"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="6" rx="1.5"/><rect x="14" y="14" width="8" height="6" rx="1.5"/><path d="M6 10v4h12v0M18 14v-4"/></svg>Connect</button>
@@ -370,12 +377,16 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
           <span class="mut mon" title="global acceleration % — 0 = follow speed">Acc</span><input id="runAcc" type="number" min="0" max="100" value="0" style="width:64px" class="mon" title="global acceleration % (0 = same as speed)">
           <span class="mut mon">Loops</span><input id="loops" type="number" min="1" value="1" style="width:70px" class="mon">
           <label class="mon row" style="gap:6px;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:9px" title="repeat until Stop / E-STOP"><input type="checkbox" id="loopInf" style="width:18px;height:18px;accent-color:var(--acc)"> ∞ Forever</label>
+          <select id="runColl" class="mon" title="collision detection for this run (reference recorded by the developer)">
+            <option value="off">Collision: off</option><option value="monitor">Collision: ON</option>
+            <option value="record" class="devo">Record reference (2 cycles)</option><option value="add" class="devo">Add reference run</option></select>
           <button class="btn ok mon" id="pRun">▶ Run</button>
           <button class="btn ctl" id="pStep" title="run the selected step only">⏭ Step</button>
           <button class="btn bad mon" id="pStop">■ Stop</button>
         </div>
         <div class="prog-bar"><i id="progBar"></i></div>
         <div class="mut" style="font-size:12px;margin-top:6px" id="runMsg">idle</div>
+        <div id="collBanner"><span id="collTxt"></span><div class="grow"></div><button class="btn warn sm" data-creset>⟲ Reset collision &amp; continue</button></div>
       </div>
       <div class="grid prog">
         <div class="grid" style="align-content:start">
@@ -394,8 +405,52 @@ tr.run td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
               <button class="btn sm" id="addWait">+ WAIT</button>
               <button class="btn sm" id="addHome">+ HOME</button>
               <button class="btn sm" id="addZero">+ ZERO</button>
+              <button class="btn sm" id="addGrip" title="close / open the gripper; Part kg = weight held from now on (collision + gravity)">+ GRIP</button>
             </span></h2>
           <div class="scroll"><table><thead><tr><th>#</th><th>Instruction</th><th>Target</th><th>Speed / time</th><th></th></tr></thead><tbody id="stBody"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================== COLLISION -->
+    <section class="page" id="p-coll">
+      <div class="card" style="margin-bottom:14px">
+        <h2>Collision detection <div class="grow"></div>
+          <select id="cProg" style="min-width:170px" title="recorded recipe"></select>
+          <button class="btn warn sm" data-creset>⟲ Reset collision</button></h2>
+        <div id="cRef" class="mut" style="font-size:13px">select a program</div>
+        <div id="cStat" style="margin-top:8px;font-weight:600"></div>
+        <p class="mut" style="font-size:12px;margin-top:8px">Run a recipe <b>with</b> or <b>without</b> collision detection from the Program tab (Collision: ON / off).
+          A <b>developer</b> records the reference there (Record reference: 2 cycles, area clear, real tool + real part on the GRIP steps).
+          Allowed deviation per joint = the largest of: cap % × |reference|, Min N·m, k × recorded noise. A stop needs the
+          confirm samples outside the band and an impulse (N·m·s) or more than 2 × the allowed value. After a stop the arm holds;
+          reset (automatic or the button) plans the same step again from where the arm stands. Another part weight on a GRIP step
+          is corrected by its gravity torque.</p>
+      </div>
+      <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px">
+        <div class="card">
+          <h3>Limits per joint <div class="grow"></div>
+            <button class="btn sm devo" id="cSuggest" title="Min N·m from the recorded noise">Suggest</button>
+            <button class="btn sm pri devo" id="cSave">💾 Save</button></h3>
+          <div class="scroll"><table id="collTbl"><thead><tr><th>Joint</th><th>Use</th><th>Cap %</th><th>Min N·m</th><th>Deviation / allowed</th><th>Load corr.</th></tr></thead><tbody></tbody></table></div>
+          <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12.5px" id="cGlob">
+            <label>noise k <input type="number" step="0.5" data-g="nsig" style="width:58px"></label>
+            <label>confirm <input type="number" min="1" max="10" data-g="persist" style="width:52px"></label>
+            <label>impulse N·m·s <input type="number" step="0.05" min="0" data-g="impulse" style="width:62px"></label>
+            <label>filter samples <input type="number" min="1" max="10" data-g="filt_n" style="width:52px"></label>
+            <label>reset <select data-g="reaction"><option value="auto">automatic</option><option value="manual">manual</option></select></label>
+            <label>after s <input type="number" step="0.5" min="0.5" data-g="auto_s" style="width:56px"></label>
+            <label>max auto / min <input type="number" min="1" max="20" data-g="max_auto" style="width:52px"></label>
+            <label><input type="checkbox" data-g="learn"> learn clean cycles</label>
+          </div>
+          <div class="row devo" style="margin-top:10px"><button class="btn sm bad" id="cClear">🗑 Delete reference</button></div>
+        </div>
+        <div class="card">
+          <h3>Torque vs reference <div class="grow"></div><select id="cJ"><option value="0">J1</option><option value="1" selected>J2</option><option value="2">J3</option><option value="3">J4</option><option value="4">J5</option><option value="5">J6</option></select></h3>
+          <canvas id="collCv"></canvas>
+          <div class="mut" style="font-size:11.5px">grey band = allowed, line = reference, dots = live (last 30 s). x: PTP steps by progress (0…1), other steps by time.</div>
+          <h3 style="margin-top:10px">Collision events</h3>
+          <div id="cEv" class="mono" style="font-size:12px;max-height:180px;overflow:auto"></div>
         </div>
       </div>
     </section>
@@ -542,11 +597,13 @@ const Demo={t0:performance.now()/1000,q:[0,-20,45,0,30,0],tgt:null,v:[0,0,0,0,0,
 let role="viewer",pin="";
 function buildPad(){const p=$("#pad");p.innerHTML="";["1","2","3","4","5","6","7","8","9","⌫","0","✓"].forEach(k=>{const b=document.createElement("button");b.textContent=k;b.type="button";
   b.onclick=()=>{const i=$("#pinIn");if(k==="⌫")i.value=i.value.slice(0,-1);else if(k==="✓")return doLogin();else i.value+=k;i.focus()};p.append(b)})}
-function needPin(){return role==="operator"||(API.info&&API.info.viewer_pin)}
+function needPin(){return role==="operator"||role==="developer"||(API.info&&API.info.viewer_pin)}
+let isDev=false;
 $$("#roleSeg button").forEach(b=>b.onclick=()=>{$$("#roleSeg button").forEach(x=>x.classList.toggle("on",x===b));role=b.dataset.r;$("#pinIn").value="";
   $("#pinArea").style.display=needPin()?"":"none"});
 async function doLogin(){pin=$("#pinIn").value;const r=await API.post("/api/login",{pin,role});
   if(!r.token){$("#login .box").classList.remove("shake");void $("#login .box").offsetWidth;$("#login .box").classList.add("shake");$("#lgMsg").textContent=r.error||"login failed";$("#pinIn").value="";return}
+  isDev=!!r.dev;store.set("ferro_dev",isDev?"1":"");
   API.token=r.token;store.set("ferro_tok",r.token);store.set("ferro_role",r.role);start(r.role)}
 $("#loginBtn").onclick=doLogin;
 $("#pinIn").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin()});
@@ -556,7 +613,7 @@ $("#logout").onclick=logout;
 /* ============================================================ navigation */
 let page="overview";
 $$("#nav button").forEach(b=>b.onclick=()=>{page=b.dataset.p;$$("#nav button").forEach(x=>x.classList.toggle("on",x===b));
-  $$(".page").forEach(p=>p.classList.toggle("on",p.id==="p-"+page));if(page==="errors")loadErrors();if(page==="program")loadProgList();if(page==="graphs")loadRecs();if(page==="api")loadDoc();V3.mount(page);resizeCharts()});
+  $$(".page").forEach(p=>p.classList.toggle("on",p.id==="p-"+page));if(page==="errors")loadErrors();if(page==="program")loadProgList();if(page==="graphs")loadRecs();if(page==="api")loadDoc();if(page==="coll")loadColl();V3.mount(page);resizeCharts()});
 
 /* ============================================================ data buffers */
 const BUF=1500; const LIVE={T:[],P:[[],[],[],[],[],[]],V:[[],[],[],[],[],[]],A:[[],[],[],[],[],[]],E:[[],[],[],[],[],[]]};
@@ -710,7 +767,12 @@ function renderProg(){const pts=Object.keys(prog.points);const ro=role!=="operat
    <td style="white-space:nowrap" class="ctl"><button class="btn sm" data-go="${esc(n)}" title="move the robot to this point">Go</button> <button class="btn sm" data-tu="${esc(n)}" title="re-teach with the current pose">Touch-up</button> <button class="btn sm" data-dp="${esc(n)}">✕</button></td></tr>`).join("")
    :'<tr><td colspan="3" class="mut">No points yet — jog the robot, then press “Teach current pose”.</td></tr>';
   $("#addPt").innerHTML=pts.map(n=>`<option>${esc(n)}</option>`).join("");
-  $("#stBody").innerHTML=prog.steps.length?prog.steps.map((s,i)=>{const typ={ptp:["MOVE PTP","acc"],free:["MOVE FREE","acc"],wait:["WAIT","warn"],home:["HOME","ok"],zero:["ZERO","ok"]}[s.type]||[s.type,""];
+  $("#stBody").innerHTML=prog.steps.length?prog.steps.map((s,i)=>{const typ={ptp:["MOVE PTP","acc"],free:["MOVE FREE","acc"],wait:["WAIT","warn"],home:["HOME","ok"],zero:["ZERO","ok"],grip:["GRIP","warn"]}[s.type]||[s.type,""];
+    if(s.type==="grip")return`<tr data-i="${i}" class="${i===selStep?"sel":""}"><td class="mono mut">${i+1}</td><td><span class="tag ${typ[1]} steptype">${typ[0]}</span></td>
+     <td><select data-ga="${i}" ${ro?"disabled":""}><option ${s.action==="close"?"selected":""}>close</option><option ${s.action==="open"?"selected":""}>open</option></select></td>
+     <td style="white-space:nowrap">part <input type="number" min="0" max="50" step="0.1" value="${s.part_kg==null?"":s.part_kg}" placeholder="–" data-gk="${i}" style="width:64px" ${ro?"disabled":""} title="weight now held (kg); empty = unchanged"> kg ·
+      <input type="number" min="0" max="10" step="0.1" value="${s.wait_s??0.5}" data-gw="${i}" style="width:56px" ${ro?"disabled":""}> s</td>
+     <td style="white-space:nowrap" class="ctl"><button class="btn sm" data-up="${i}">▲</button> <button class="btn sm" data-dn="${i}">▼</button> <button class="btn sm" data-ds="${i}">✕</button></td></tr>`;
     const tgt=s.type==="ptp"||s.type==="free"?`<span class="mono">${esc(s.point)}</span>`:s.type==="home"?"home pose":s.type==="zero"?"all joints 0°":"—";
     const par=s.type==="wait"?`<input type="number" min="0" step="0.1" value="${s.s}" data-ws="${i}" style="width:74px" ${ro?"disabled":""}> s`
       :`<input type="number" min="1" max="100" value="${Math.round(Math.min(s.speed||.2,API.info?.max_speed||1)*100)}" max="${Math.round((API.info?.max_speed||1)*100)}" data-sp="${i}" style="width:64px" ${ro?"disabled":""}> %`;
@@ -725,13 +787,16 @@ $("#stBody").onclick=e=>{const b=e.target.closest("button"),tr=e.target.closest(
   if(!b){if(tr){selStep=+tr.dataset.i;renderProg()}return}
   const sw=(i,j)=>{if(j<0||j>=prog.steps.length)return;[prog.steps[i],prog.steps[j]]=[prog.steps[j],prog.steps[i]];selStep=j};
   if(b.dataset.up)sw(+b.dataset.up,+b.dataset.up-1);if(b.dataset.dn)sw(+b.dataset.dn,+b.dataset.dn+1);if(b.dataset.ds)prog.steps.splice(+b.dataset.ds,1);renderProg()};
-$("#stBody").onchange=e=>{const t=e.target;if(t.dataset.sp!=null)prog.steps[+t.dataset.sp].speed=Math.max(.01,Math.min(API.info?.max_speed||1,t.value/100));if(t.dataset.ws!=null)prog.steps[+t.dataset.ws].s=Math.max(0,+t.value)};
+$("#stBody").onchange=e=>{const t=e.target;if(t.dataset.sp!=null)prog.steps[+t.dataset.sp].speed=Math.max(.01,Math.min(API.info?.max_speed||1,t.value/100));if(t.dataset.ws!=null)prog.steps[+t.dataset.ws].s=Math.max(0,+t.value);
+  if(t.dataset.ga!=null)prog.steps[+t.dataset.ga].action=t.value;if(t.dataset.gw!=null)prog.steps[+t.dataset.gw].wait_s=Math.max(0,+t.value);
+  if(t.dataset.gk!=null)prog.steps[+t.dataset.gk].part_kg=t.value===""?null:Math.max(0,+t.value)};
 function addStep(s){const at=selStep>=0?selStep+1:prog.steps.length;prog.steps.splice(at,0,s);selStep=at;renderProg()}
 $("#addPtp").onclick=()=>{const p=$("#addPt").value;if(!p)return toast("teach a point first","bad");addStep({type:"ptp",point:p,speed:Math.min(.2,API.info?.max_speed||.2)})};
 $("#addFree").onclick=()=>{const p=$("#addPt").value;if(!p)return toast("teach a point first","bad");addStep({type:"free",point:p,speed:Math.min(.2,API.info?.max_speed||.2)})};
 $("#addWait").onclick=()=>addStep({type:"wait",s:1});
 $("#addHome").onclick=()=>addStep({type:"home",speed:Math.min(.2,API.info?.max_speed||.2)});
 $("#addZero").onclick=()=>addStep({type:"zero",speed:Math.min(.2,API.info?.max_speed||.2)});
+$("#addGrip").onclick=()=>{const last=[...prog.steps].reverse().find(s=>s.type==="grip");addStep({type:"grip",action:last&&last.action==="close"?"open":"close",part_kg:last&&last.action==="close"?0:null,wait_s:0.5})};
 $("#pSel").onclick=async()=>{if(!(await saveProg()))return;const r=await API.post("/api/program/select",{name:prog.name});toast((r.ok?"★ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad")};
 $$("[data-q]").forEach(b=>b.onclick=async()=>{const q=b.dataset.q,sp=+$("#qspd").value/100*(API.info?.max_speed||.25);toast("moving to "+q+"…");
   const r=await API.post("/api/"+q,{speed:sp});toast((r.ok?"✓ ":"✗ ")+q+" "+(r.msg||""),r.ok?"ok":"bad")});
@@ -745,9 +810,11 @@ async function saveProg(){prog.name=$("#progName").value.trim();if(!/^[A-Za-z0-9
 $("#pSave").onclick=saveProg;
 $("#pDel").onclick=async()=>{const n=$("#progSel").value;if(!n)return;if(!confirm("Delete program "+n+"?"))return;await API.post("/api/program/delete",{name:n});$("#pNew").onclick();loadProgList("")};
 async function runProg(single){if(role==="operator"){if(!(await saveProg()))return}else if(!prog.name){toast("select a program first","bad");return}
-  const r=await API.post("/api/program/run",{name:prog.name,loops:$("#loopInf").checked&&!single?0:Math.max(1,+$("#loops").value||1),start:single?Math.max(0,selStep):Math.max(0,selStep),single,speed_scale:Math.max(5,Math.min(100,+$("#runSpd").value||100))/100,accel:Math.max(0,Math.min(100,+$("#runAcc").value||0))/100});
+  const r=await API.post("/api/program/run",{name:prog.name,loops:$("#loopInf").checked&&!single?0:Math.max(1,+$("#loops").value||1),start:single?Math.max(0,selStep):Math.max(0,selStep),single,speed_scale:Math.max(5,Math.min(100,+$("#runSpd").value||100))/100,accel:Math.max(0,Math.min(100,+$("#runAcc").value||0))/100,
+    collision:single?"off":$("#runColl").value});
   toast((r.ok?"▶ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad")}
-$("#pRun").onclick=()=>{if(role!=="operator")selStep=0;else selStep=selStep<0?0:selStep;runProg(false)};
+$("#pRun").onclick=()=>{if(role!=="operator"||$("#runColl").value!=="off")selStep=0;else selStep=selStep<0?0:selStep;
+  if(["record","add"].includes($("#runColl").value)&&!confirm("Record the collision reference of "+(prog.name||"?")+": the program runs 2 cycles.\nKeep the work area clear; use the real tool and the real part for the grip steps."))return;runProg(false)};
 $("#pStep").onclick=()=>{if(selStep<0)selStep=0;runProg(true)};
 $("#loopInf").onchange=()=>{$("#loops").disabled=$("#loopInf").checked};
 $("#pStop").onclick=async()=>{const r=await API.post("/api/program/stop");toast("■ stop "+(r.msg||""),r.ok?"ok":"bad")};
@@ -757,6 +824,47 @@ function updRun(r){if(!r)return;$("#runMsg").textContent=(r.running?"▶ running
   const n=prog.steps.length||1;$("#progBar").style.width=r.running&&r.name===prog.name?((r.step+1)/n*100)+"%":"0%";
   const st=r.running&&r.name===prog.name?r.step:-1;if(st!==lastRunStep){lastRunStep=st;$$("#stBody tr").forEach((tr,i)=>tr.classList.toggle("run",i===st))}}
 
+
+/* ============================================================ collision */
+let CI=null,collT=null;
+async function loadColl(){const r=await API.get("/api/programs");const S_=$("#cProg"),cur=S_.value||prog.name||(S&&S.selected)||"";
+  S_.innerHTML=r.programs.map(p=>`<option>${esc(p.name)}</option>`).join("");if(cur)S_.value=cur;await collInfo(true);
+  clearInterval(collT);collT=setInterval(()=>{if(page!=="coll"){clearInterval(collT);return}collInfo(false);collPlot()},1000);collPlot()}
+async function collInfo(fill){const n=$("#cProg").value;if(!n)return;CI=await API.get("/api/coll?name="+encodeURIComponent(n));const m=CI.meta||{};
+  $("#cRef").innerHTML=CI.has_ref?`reference <b>${esc(n)}</b>: ${m.runs||1} run(s)${m.learned?" ("+m.learned+" learned)":""} · ${esc(m.date||"")} · speed ${Math.round((m.speed_scale||1)*100)} % (runs are locked to it) · tool ${esc(m.tool||"-")} · loads ${(m.loads||[]).join(", ")} kg`
+    :`<span style="color:var(--amb)">no reference for ${esc(n)} — a developer records it (Program tab → Record reference)</span>`;
+  const st=CI.settings,dis=isDev?"":"disabled";
+  if(fill){$("#collTbl tbody").innerHTML=[0,1,2,3,4,5].map(j=>`<tr><td><b>J${j+1}</b></td><td><input type="checkbox" data-cu="${j}" ${st.use[j]?"checked":""} ${dis}></td>
+      <td><input type="number" min="0" step="1" data-cp="${j}" value="${st.pct[j]}" ${dis}></td><td><input type="number" min="0" step="0.5" data-cm="${j}" value="${st.min[j]}" ${dis}></td>
+      <td class="mono" id="cd${j}">—</td><td class="mono mut" id="cl${j}">—</td></tr>`).join("");
+    $$("#cGlob [data-g]").forEach(e=>{const k=e.dataset.g;if(e.type==="checkbox")e.checked=!!st[k];else e.value=st[k];e.disabled=!isDev})}
+  CI.events&&($("#cEv").innerHTML=CI.events.map(e=>`<div style="padding:3px 0;border-bottom:1px solid var(--line);${/COLLISION/.test(e)?"color:#fca5a5":""}">${esc(e)}</div>`).join("")||'<span class="mut">none</span>')}
+function updColl(c){if(!c)return;const b=$("#collBanner");b.classList.toggle("on",!!c.held);
+  if(c.held)$("#collTxt").textContent="⚠ "+(c.event||"COLLISION")+(c.need_manual?" — manual reset needed":c.auto_in!=null?" — auto reset in "+c.auto_in+" s":"");
+  $("#cStat").innerHTML=c.held?`<span style="color:var(--bad)">⚠ ${esc(c.event||"")}</span>${c.need_manual?" — press Reset":c.auto_in!=null?" — auto reset in "+c.auto_in+" s":""}`
+    :c.mode==="monitor"?`<span style="color:var(--ok)">● monitoring</span> · ${c.trips} stop(s)`:c.mode==="record"?`<span style="color:var(--amb)">● recording reference — keep the area clear</span>`:'<span class="mut">idle</span>';
+  if(page==="coll"&&c.mode==="monitor")for(let j=0;j<6;j++){const e=$("#cd"+j);if(!e)break;const d=c.dev[j],l=c.lim[j];e.textContent=l==null?"—":fmt(d,1)+" / ±"+fmt(l,1);
+    e.style.color=l!=null&&Math.abs(d)>l?"var(--bad)":Math.abs(d)>.7*(l||1e9)?"var(--amb)":""}}
+$$("[data-creset]").forEach(b=>b.onclick=async()=>{const r=await API.post("/api/coll/reset");toast((r.ok?"⟲ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad")});
+$("#cProg").onchange=()=>collInfo(true);$("#cJ").onchange=collPlot;
+$("#cSave").onclick=async()=>{const g={use:[],pct:[],min:[]};for(let j=0;j<6;j++){g.use.push($(`[data-cu="${j}"]`).checked);g.pct.push(+$(`[data-cp="${j}"]`).value);g.min.push(+$(`[data-cm="${j}"]`).value)}
+  $$("#cGlob [data-g]").forEach(e=>g[e.dataset.g]=e.type==="checkbox"?e.checked:e.tagName==="SELECT"?e.value:+e.value);
+  const r=await API.post("/api/coll/settings",g);toast((r.ok?"✓ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad");collInfo(true)};
+$("#cSuggest").onclick=async()=>{const r=await API.post("/api/coll/suggest",{name:$("#cProg").value});if(!r.ok)return toast(r.msg||"no reference","bad");
+  r.min.forEach((v,j)=>$(`[data-cm="${j}"]`).value=v);toast("Min N·m suggested from the recorded noise — press Save to use them","ok")};
+$("#cClear").onclick=async()=>{const n=$("#cProg").value;if(!n||!confirm("Delete the collision reference of "+n+"?"))return;const r=await API.post("/api/coll/clear",{name:n});toast(r.msg||"",r.ok?"ok":"bad");collInfo(true)};
+async function collPlot(){const n=$("#cProg").value,cv=$("#collCv");if(!n||!cv.clientWidth)return;const j=+$("#cJ").value;let d;try{d=await API.get(`/api/coll/curve?name=${encodeURIComponent(n)}&j=${j}`)}catch(e){return}
+  const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio,x=cv.getContext("2d");x.clearRect(0,0,W,H);
+  if(!d.steps.length){x.fillStyle="#8aa0b4";x.font=14*devicePixelRatio+"px sans-serif";x.fillText("no reference",20,30);return}
+  let x1=0,y0=1e9,y1=-1e9;d.steps.forEach(s=>{x1=Math.max(x1,s.x0+(s.by_s?1:s.x[s.x.length-1]));s.lo.forEach(v=>y0=Math.min(y0,v));s.hi.forEach(v=>y1=Math.max(y1,v))});
+  d.live.forEach(p=>{y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});const pad=(y1-y0)*.08+.5;y0-=pad;y1+=pad;
+  const X=v=>40*devicePixelRatio+(W-50*devicePixelRatio)*v/(x1||1),Y=v=>H-(v-y0)/(y1-y0)*(H-20*devicePixelRatio)-10*devicePixelRatio;
+  x.strokeStyle="#223041";x.fillStyle="#8aa0b4";x.font=11*devicePixelRatio+"px sans-serif";const st=niceStep((y1-y0)/5);
+  for(let v=Math.ceil(y0/st)*st;v<y1;v+=st){x.beginPath();x.moveTo(X(0),Y(v));x.lineTo(W,Y(v));x.stroke();x.fillText(fmtAxis(v),2,Y(v)+4)}
+  d.steps.forEach(s=>{x.fillStyle="rgba(140,160,180,.22)";x.beginPath();s.x.forEach((v,i)=>x.lineTo(X(s.x0+v),Y(s.hi[i])));for(let i=s.x.length-1;i>=0;i--)x.lineTo(X(s.x0+s.x[i]),Y(s.lo[i]));x.fill();
+    x.strokeStyle="#2dd4ee";x.lineWidth=1.5*devicePixelRatio;x.beginPath();s.x.forEach((v,i)=>x.lineTo(X(s.x0+v),Y(s.ref[i])));x.stroke();
+    x.fillStyle="#8aa0b4";x.fillText("S"+(+s.key.split("_")[1]+1),X(s.x0)+2,14*devicePixelRatio)});
+  x.fillStyle="#f5a524";d.live.forEach(p=>x.fillRect(X(p[0])-1.5,Y(p[1])-1.5,3*devicePixelRatio,3*devicePixelRatio))}
 /* ============================================================ errors */
 let ERR=null;
 async function loadErrors(){ERR=await API.get("/api/errors?hours=24");$("#eWin").textContent=ERR.window;$("#eToday").textContent=ERR.today;$("#eRate").textContent=fmt(ERR.per_hour,2);
@@ -806,7 +914,7 @@ function onState(s){S=s;lastRx=Date.now()/1000;rxN++;push(s);
   $("#kHzS").textContent=R.can_feedback?"CAN feedback · state "+fmt(R.joint_states,0)+" Hz · web "+rxRate+" Hz":(s.loop_hz?"drive update rate":"no CAN feedback (mock / sim?)");
   updRec(s.rec);$("#kErr").textContent=s.errors_24h;
   const eb=$("#errBadge");eb.style.display=s.errors_24h?"block":"none";eb.textContent=s.errors_24h>99?"99+":s.errors_24h;
-  updRun(s.run);if(page==="conn")updConn(s,true);V3.setPoses(s.model,s.pos);
+  updRun(s.run);updColl(s.coll);if(page==="conn")updConn(s,true);V3.setPoses(s.model,s.pos);
   const sel=s.selected||"";$("#selTag").style.display=sel?"":"none";$("#selTag").textContent="NUC: "+sel;
   const now=Date.now();if(now-lastErrFetch>(page==="errors"?4000:15000)){lastErrFetch=now;loadErrors().catch(()=>{})}}
 setInterval(()=>{rxRate=rxN;rxN=0;const live=Date.now()/1000-lastRx<2;$("#dConn").className="dot "+(live?"ok":"bad");
@@ -939,6 +1047,7 @@ function mdHtml(md){const inl=t=>esc(t).replace(/`([^`]+)`/g,"<code>$1</code>").
 
 /* ============================================================ start */
 function start(r){role=r;$("#login").style.display="none";document.body.classList.toggle("viewonly",r!=="operator");
+  if(!isDev)isDev=store.get("ferro_dev")==="1"&&r==="operator";document.body.classList.toggle("dev",isDev);
   if(r!=="operator"&&page==="jog")$("#nav button[data-p=overview]").click();connect();loadRecs();loadProgList();renderProg();V3.mount(page);resizeCharts()}
 (async function boot(){buildPad();buildGauges();buildJog();buildTcp();requestAnimationFrame(frame);
   try{const r=await fetch("/api/info",{cache:"no-store"});if(!r.ok)throw 0;API.info=await r.json()}

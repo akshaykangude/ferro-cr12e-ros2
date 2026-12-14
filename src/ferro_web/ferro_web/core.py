@@ -23,6 +23,8 @@ import threading
 import time
 from collections import deque
 
+from .collguard import CollisionGuard
+
 TRIGGERS = ("enable", "disable", "fault_reset", "stop", "estop")
 NAME_RE = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
 ERR_WORDS = re.compile(r"(error|fault|fail|trip|alarm|lost|timeout|reject|not feasible|collision)", re.I)
@@ -88,7 +90,7 @@ def _deg(x):
 
 class Core:
     def __init__(self, link, data_dir, operator_pin="1234", viewer_pin="", allow_control=True,
-                 max_speed=0.25, max_jog_deg=10.0, home_pose="ready", log=print):
+                 max_speed=0.25, max_jog_deg=10.0, home_pose="ready", log=print, developer_pin=""):
         self.link = link
         self.data_dir = os.path.expanduser(data_dir)
         self.prog_dir = os.path.join(self.data_dir, "programs")
@@ -125,11 +127,22 @@ class Core:
         self._rec_stop = threading.Event()
         # acceleration estimate
         self._v_prev, self._t_prev, self._acc = None, None, None
+        # collision detection of taught programs; developer = operator + record references / edit limits
+        self.developer_pin = str(developer_pin or "")
+        self.part_kg = 0.0                  # part held by the gripper (set by grip steps)
+        self.coll = CollisionGuard(self, self.data_dir, log)
 
     # ------------------------------------------------------------------ sessions
     def login(self, pin, want):
         pin = str(pin or "")
-        if want == "operator":
+        dev = want == "developer"
+        if dev:                             # developer: operator rights + collision recording / limits
+            if not self.allow_control:
+                return None, "control is disabled on this robot (monitor only)"
+            if pin != (self.developer_pin or self.operator_pin):
+                return None, "wrong password"
+            want = "operator"
+        elif want == "operator":
             if not self.allow_control:
                 return None, "control is disabled on this robot (monitor only)"
             if pin != self.operator_pin:
@@ -140,10 +153,11 @@ class Core:
         with self.tlock:
             now = time.time()
             self.tokens = {k: v for k, v in self.tokens.items() if v["exp"] > now}
-            self.tokens[tok] = {"role": want if want == "operator" else "viewer", "exp": now + 12 * 3600}
+            self.tokens[tok] = {"role": want if want == "operator" else "viewer", "exp": now + 12 * 3600,
+                                "dev": dev}
             if want == "operator":
                 self.controller = tok
-        self.event("SESSION", None, 0, "%s logged in" % want, level="info")
+        self.event("SESSION", None, 0, "%s logged in" % ("developer" if dev else want), level="info")
         return tok, "ok"
 
     def role(self, tok):
@@ -151,6 +165,10 @@ class Core:
         if not s or s["exp"] < time.time():
             return None
         return s["role"]
+
+    def is_dev(self, tok):
+        s = self.tokens.get(tok or "")
+        return bool(s and s["exp"] >= time.time() and s.get("dev"))
 
     def take_control(self, tok):
         if self.role(tok) != "operator":
@@ -294,6 +312,12 @@ class Core:
             "rec": {"on": self.rec["on"], "name": self.rec["name"], "n": self.rec["n"],
                     "dur": round(time.time() - self.rec["t0"], 1) if self.rec["on"] else 0},
             "errors_24h": sum(1 for e in self.events if e["t"] > time.time() - 86400 and e.get("level") != "info"),
+            "coll": {"mode": self.coll.mode, "held": self.coll.held, "need_manual": self.coll.need_manual,
+                     "event": self.coll.event, "trips": self.coll.trips, "dev": self.coll.dev, "lim": self.coll.lim,
+                     "auto_in": (round(max(0.0, float(self.coll.settings["auto_s"]) -
+                                           (time.time() - getattr(self.coll, "trip_t", 0))), 1)
+                                 if self.coll.held and not self.coll.need_manual
+                                 and self.coll.settings["reaction"] == "auto" else None)},
         }
 
     # ------------------------------------------------------------------ commands (whitelist)
@@ -388,10 +412,26 @@ class Core:
         q = rpy_to_quat(*[math.radians(a) for a in d["rpy_deg"]])
         return t, q
 
+    def load(self):
+        """[kg, com x y z (m, flange frame)] of tool + held part (tool CoM taken at half its length,
+        part at the TCP)"""
+        d = TOOLS.get(self.tool, TOOLS["none"])
+        mt, mp = float(d["mass_kg"]), float(self.part_kg)
+        t = [v / 1000.0 for v in d["xyz_mm"]]
+        m = mt + mp
+        com = [(mt * 0.5 * a + mp * a) / m for a in t] if m > 0 else [0.0, 0.0, 0.0]
+        return [m] + com
+
+    def set_part(self, kg):
+        self.part_kg = max(0.0, min(50.0, float(kg)))
+        self.log("payload: tool + part %.2f kg" % self.part_kg)
+        return True, "part %.2f kg" % self.part_kg
+
     def _tool_info(self):
         d = TOOLS.get(self.tool, TOOLS["none"])
         return {"type": self.tool, "label": d["label"], "xyz_mm": d["xyz_mm"], "rpy_deg": d["rpy_deg"],
-                "radius_mm": d["radius_mm"], "wheel_mm": d["wheel_mm"], "mass_kg": d["mass_kg"]}
+                "radius_mm": d["radius_mm"], "wheel_mm": d["wheel_mm"], "mass_kg": d["mass_kg"],
+                "part_kg": self.part_kg}
 
     def _tcp_report(self, tcp):
         """Flange pose from the backend, shifted to the TOOL TIP of the active tool. Returns
@@ -544,6 +584,13 @@ class Core:
                 steps.append({"type": "wait", "s": max(0.0, min(600.0, float(s.get("s", 1))))})
             elif t in ("home", "zero"):
                 steps.append({"type": t, "speed": self._speed(s.get("speed", 0.2))})
+            elif t == "grip":               # close / open the gripper; part_kg = weight now held (None: unchanged)
+                if s.get("action") not in ("close", "open"):
+                    raise ValueError("grip step: action close or open")
+                pk = s.get("part_kg")
+                steps.append({"type": "grip", "action": s["action"],
+                              "part_kg": None if pk in (None, "") else max(0.0, min(50.0, float(pk))),
+                              "wait_s": max(0.0, min(10.0, float(s.get("wait_s", 0.5))))})
             else:
                 raise ValueError("unknown step type %s" % t)
         if len(steps) > 500:
@@ -569,6 +616,19 @@ class Core:
         if s["type"] in ("home", "zero"):
             return self.link.move_named(self.home_pose if s["type"] == "home" else "zero",
                                         self._speed(s.get("speed", 0.2) * sc), accel=ac)
+        if s["type"] == "grip":
+            ok, m = (self.link.gripper(s["action"]) if hasattr(self.link, "gripper")
+                     else (True, "no gripper service"))
+            if not ok and "not available" not in m:
+                return False, m
+            if s.get("part_kg") is not None:
+                self.set_part(s["part_kg"])
+            end = time.time() + float(s.get("wait_s", 0.5))
+            while time.time() < end:
+                if self._stop_run.is_set():
+                    return False, "stopped"
+                time.sleep(0.05)
+            return True, "gripper %s%s" % (s["action"], "" if ok else " (%s)" % m)
         if s["type"] == "wait":
             end = time.time() + s["s"]
             while time.time() < end:
@@ -578,7 +638,12 @@ class Core:
             return True, "waited"
         return False, "unknown step"
 
-    def run_program(self, prog, loops=1, start=0, single=False, speed_scale=1.0, accel=0.0):
+    def run_program(self, prog, loops=1, start=0, single=False, speed_scale=1.0, accel=0.0, collision="off"):
+        """collision: off | monitor (stop on a collision, needs a reference) | record | add (developer:
+        record the reference / one more reference run; the program runs 2 cycles, keep the area clear)"""
+        collision = collision if collision in ("monitor", "record", "add") else "off"
+        if collision != "off" and (single or int(start or 0) != 0):
+            return False, "collision runs start at step 1 and run whole cycles (no single step)"
         if self.run["running"]:
             return False, "already running"
         ok, why = self._ready_guard()
@@ -607,14 +672,31 @@ class Core:
             return False, "program is empty"
         loops = max(0, min(10000, int(loops)))
         start = max(0, min(len(steps) - 1, int(start)))
+        if collision != "off":
+            try:
+                self.coll.prepare(prog["name"], steps, collision)
+            except ValueError as e:
+                self.motion_lock.release()
+                return False, str(e)
+            if self.coll.mode == "record":
+                loops = 2                   # first cycle + a following cycle (they start from different poses)
+            else:
+                self._run_scale = self.coll.run_speed(self._run_scale)
+                self._run_accel = float(self.coll.meta.get("accel", self._run_accel) or 0.0)
+        cg = self.coll if collision != "off" else None
         self._stop_run.clear()
         self.run = {"running": True, "name": prog["name"], "step": start, "loop": 1, "loops": loops,
-                    "msg": "running", "single": single}
+                    "msg": "running", "single": single, "collision": collision}
 
         def worker():
             ok, msg = True, "done"
             try:
                 loop = 1
+                if cg is not None and steps[0]["type"] in ("ptp", "free"):
+                    self.run.update(msg="moving to the start pose (not monitored)")   # step 1 = same short move
+                    ok, m = self._exec_step(steps[0])                                 # every time
+                    if not ok:
+                        msg = "move to the start pose failed: %s" % m
                 while ok and (loops == 0 or loop <= max(1, loops)):
                     first = start if loop == 1 else 0
                     for i in range(first, len(steps)):
@@ -622,7 +704,18 @@ class Core:
                             ok, msg = False, "stopped by operator"
                             break
                         self.run.update(step=i, loop=loop, msg="step %d / %d" % (i + 1, len(steps)))
-                        ok, m = self._exec_step(steps[i])
+                        while True:
+                            if cg is not None:
+                                cg.begin_step(i, loop, steps[i], self.link.snapshot().get("position"))
+                                n_hit = cg.trips
+                            ok, m = self._exec_step(steps[i])
+                            if cg is None or (cg.trips == n_hit and not cg.tripped()):
+                                break
+                            self.run.update(msg="COLLISION - arm holding (step %d) - reset to continue" % (i + 1))
+                            if cg.tripped() and not cg.wait_reset(self._stop_run):
+                                ok, m = False, "stopped after a collision"
+                                break
+                            self.run.update(msg="step %d / %d (again after the collision)" % (i + 1, len(steps)))
                         if not ok:
                             msg = ("stopped by operator (loop %d, step %d)" % (loop, i + 1)
                                    if self._stop_run.is_set() else "step %d failed: %s" % (i + 1, m))
@@ -632,10 +725,18 @@ class Core:
                             break
                     if single:
                         break
+                    if cg is not None and ok:
+                        cg.end_cycle(loop)
                     loop += 1
             except Exception as e:      # never leave the robot "running" in the UI
                 ok, msg = False, "error: %s" % e
             finally:
+                if cg is not None:
+                    try:
+                        cm = cg.finish(ok, self._run_scale, self._run_accel, self.tool)
+                        msg = "%s - %s" % (msg, cm) if cm else msg
+                    except Exception as e:      # noqa: BLE001
+                        msg = "%s - collision data: %s" % (msg, e)
                 self.run.update(running=False, msg=msg)
                 self.motion_lock.release()
                 self._result(ok, msg, "program %s" % prog["name"])
@@ -710,10 +811,19 @@ class Core:
             name = c.get("program") or self.selected
             if not name:
                 return False, "no program selected", None
+            col = c.get("collision", "off")
+            if col in ("record", "add"):
+                return False, "recording a collision reference: developer login on the web page", None
             return self.run_program(self.load_program(name), c.get("loops", 1), c.get("start", 0),
-                                    cmd == "step", c.get("speed_scale", 1.0), c.get("accel", 0.0)) + (None,)
+                                    cmd == "step", c.get("speed_scale", 1.0), c.get("accel", 0.0), col) + (None,)
         if cmd == "stop_program":
             return self.stop_program() + (None,)
+        if cmd == "coll_info":
+            return True, "", self.coll.info(c.get("program") or self.selected)
+        if cmd == "coll_reset":
+            return self.coll.reset() + (None,)
+        if cmd == "set_part":
+            return self.set_part(c.get("kg", 0.0)) + (None,)
         return False, "unknown cmd '%s'" % cmd, None
 
     # ------------------------------------------------------------------ recordings (operator only)

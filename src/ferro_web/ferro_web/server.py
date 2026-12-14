@@ -22,6 +22,13 @@ ferro_web.server - HTTP server (Python standard library only, nothing to install
   POST /api/program/save      program json ;  POST /api/program/delete {"name"}
   POST /api/program/run       {"name", "loops", "start", "single"}
   POST /api/program/stop
+  collision detection (collguard.py):
+  GET  /api/coll?name=X        reference info, limits, live deviation, events      (any login)
+  GET  /api/coll/curve?name=X&j=0   reference + allowed band + live torque of one joint
+  POST /api/coll/reset         acknowledge a collision stop - the step continues   (any login, like Stop)
+  POST /api/program/run        + "collision": "off|monitor" (any login), "record|add" (developer)
+  developer login only:  POST /api/coll/settings {use,pct,min,nsig,persist,reaction,auto_s,max_auto,filt_n,
+                         impulse,learn}  |  POST /api/coll/suggest {"name"}  |  POST /api/coll/clear {"name"}
 """
 import json
 import mimetypes
@@ -31,7 +38,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "3.0.8"
+VERSION = "4.0.0"
 MAX_STREAMS = 25
 
 
@@ -135,6 +142,11 @@ def make_handler(core, web_dir, rate, title, model_info=None, mesh_bytes=None):
                     return
                 if u.path == "/api/stream":
                     return self._stream(q)
+                if u.path == "/api/coll":
+                    return self._send(200, core.coll.info(q.get("name", [""])[0] or core.selected))
+                if u.path == "/api/coll/curve":
+                    return self._send(200, core.coll.curves(q.get("name", [""])[0] or core.selected,
+                                                            max(0, min(5, int(q.get("j", ["0"])[0])))))
                 return self._send(404, {"error": "unknown endpoint"})
             except (OSError, ValueError) as e:
                 return self._send(400, {"error": str(e)})
@@ -159,6 +171,7 @@ def make_handler(core, web_dir, rate, title, model_info=None, mesh_bytes=None):
                         for k in ("rec", "eff", "cur", "tcp"):
                             st.pop(k, None)
                     st["has_control"] = core.controller == tok
+                    st["dev"] = core.is_dev(tok)
                     self.wfile.write(b"data: " + json.dumps(st, default=str).encode() + b"\n\n")
                     self.wfile.flush()
                     time.sleep(period)
@@ -178,7 +191,7 @@ def make_handler(core, web_dir, rate, title, model_info=None, mesh_bytes=None):
                     if not tok:
                         time.sleep(0.8)          # slow down PIN guessing
                         return self._send(403, {"error": msg})
-                    return self._send(200, {"token": tok, "role": core.role(tok)})
+                    return self._send(200, {"token": tok, "role": core.role(tok), "dev": core.is_dev(tok)})
                 tok = self._tok()
                 if u.path == "/api/logout":
                     core.tokens.pop(tok, None)
@@ -195,6 +208,28 @@ def make_handler(core, web_dir, rate, title, model_info=None, mesh_bytes=None):
                     else:
                         return self._send(404, {"error": "unknown endpoint"})
                     return self._send(200, {"ok": ok, "msg": msg})
+                if u.path.startswith("/api/coll/"):
+                    if core.role(tok) is None:
+                        return self._send(401, {"ok": False, "msg": "login required"})
+                    if u.path == "/api/coll/reset":
+                        ok, msg = core.coll.reset()
+                        return self._send(200, {"ok": ok, "msg": msg})
+                    if not core.is_dev(tok):
+                        return self._send(403, {"ok": False, "msg": "developer login required"})
+                    if core.run["running"]:
+                        return self._send(409, {"ok": False, "msg": "program running"})
+                    if u.path == "/api/coll/settings":
+                        ok, msg = core.coll.save_settings(body)
+                        return self._send(200, {"ok": ok, "msg": msg, "settings": core.coll.settings})
+                    if u.path == "/api/coll/suggest":
+                        core.coll.load(body.get("name") or core.selected)
+                        sg = core.coll.suggest()
+                        return self._send(200, {"ok": sg is not None, "min": sg,
+                                                "msg": "" if sg else "record a reference first"})
+                    if u.path == "/api/coll/clear":
+                        ok, msg = core.coll.clear(body.get("name") or core.selected)
+                        return self._send(200, {"ok": ok, "msg": msg})
+                    return self._send(404, {"error": "unknown endpoint"})
                 if u.path == "/api/take_control":
                     ok, msg = core.take_control(tok)
                     return self._send(200 if ok else 403, {"ok": ok, "msg": msg})
@@ -240,9 +275,12 @@ def make_handler(core, web_dir, rate, title, model_info=None, mesh_bytes=None):
                     core.delete_program(body.get("name", ""))
                     ok, msg = True, "deleted"
                 elif u.path == "/api/program/run":
+                    col = body.get("collision", "off")
+                    if col in ("record", "add") and not core.is_dev(tok):
+                        return self._send(403, {"ok": False, "msg": "recording a collision reference: developer login"})
                     ok, msg = core.run_program(core.load_program(body.get("name", "")), body.get("loops", 1),
                                                body.get("start", 0), bool(body.get("single")),
-                                               body.get("speed_scale", 1.0), body.get("accel", 0.0))
+                                               body.get("speed_scale", 1.0), body.get("accel", 0.0), col)
                 elif u.path == "/api/program/stop":
                     ok, msg = core.stop_program()
                 else:

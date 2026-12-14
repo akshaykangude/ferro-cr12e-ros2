@@ -41,6 +41,10 @@ try:
     from ferro_msgs.srv import MoveJoints, MoveNamed, MovePose
 except ImportError:                      # page still works as a monitor of /joint_states
     DriveStates = RobotState = MoveJoints = MoveNamed = MovePose = None
+try:
+    from ferro_msgs.srv import SetGripper
+except ImportError:
+    SetGripper = None
 
 from .core import Core, TRIGGERS
 from .urdf_model import UrdfModel
@@ -77,6 +81,7 @@ class RosLink:
         self.mj = node.create_client(MoveJoints, "/ferro/move_joints", callback_group=self.cg) if MoveJoints else None
         self.mn = node.create_client(MoveNamed, "/ferro/move_named", callback_group=self.cg) if MoveNamed else None
         self.mp = node.create_client(MovePose, "/ferro/move_pose", callback_group=self.cg) if MovePose else None
+        self.gr = node.create_client(SetGripper, "/ferro/gripper", callback_group=self.cg) if SetGripper else None
 
     def _urdf(self, m):
         def pkg_dir(name):
@@ -211,6 +216,15 @@ class RosLink:
         r, err = self._call(self.mp, req, 180.0)
         return (r.success, r.message) if r else (False, err)
 
+    def gripper(self, action):
+        """grip steps of a program: action close | open (ferro_api /ferro/gripper)"""
+        if self.gr is None:
+            return False, "gripper service not available"
+        req = SetGripper.Request()
+        req.command, req.position, req.duration = action, 0.0, 0.0
+        r, err = self._call(self.gr, req, 15.0)
+        return (r.success, r.message) if r else (False, err)
+
     def move_named(self, name, speed, accel=0.0):
         req = MoveNamed.Request()
         req.name, req.group, req.speed = name, "", float(speed)
@@ -265,7 +279,7 @@ class RosInterface:
         self.k += 1
         if self.k % 4 == 0:
             keep = ("t", "mode", "ready", "moving", "enabled", "fault", "message", "joints", "drives",
-                    "loop_hz", "run", "selected", "errors_24h", "last_cmd")
+                    "loop_hz", "run", "selected", "errors_24h", "last_cmd", "coll")
             links = {k: v["ok"] for k, v in st["links"].items() if isinstance(v, dict) and "ok" in v}
             self.p_st.publish(String(data=json.dumps(dict({k: st[k] for k in keep}, links=links), default=str)))
 
@@ -319,7 +333,7 @@ def web_dir():
 def main():
     rclpy.init()
     node = Node("ferro_web")
-    P = {"port": 8090, "host": "0.0.0.0", "rate": 20.0, "operator_pin": "1234", "viewer_pin": "",
+    P = {"port": 8090, "host": "0.0.0.0", "rate": 20.0, "operator_pin": "1234", "viewer_pin": "", "developer_pin": "",
          "allow_control": True, "max_speed": 0.25, "max_jog_deg": 10.0, "home_pose": "ready",
          "data_dir": "~/.ferro_web", "title": "FERRO Cobot", "ros_commands": True}
     for k, v in P.items():
@@ -329,7 +343,7 @@ def main():
     link = RosLink(node)
     core = Core(link, g["data_dir"], operator_pin=g["operator_pin"], viewer_pin=g["viewer_pin"],
                 allow_control=g["allow_control"], max_speed=g["max_speed"], max_jog_deg=g["max_jog_deg"],
-                home_pose=g["home_pose"], log=log.info)
+                home_pose=g["home_pose"], log=log.info, developer_pin=g["developer_pin"])
     if g["operator_pin"] in ("1234", "") and g["allow_control"]:
         log.warn("operator_pin is the default 1234 - set your own in config/ferro_web.yaml")
     _seed_demo_programs(core, log)

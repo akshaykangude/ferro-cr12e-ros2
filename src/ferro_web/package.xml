@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>ferro_web</name>
-  <version>3.0.5</version>
+  <version>4.0.0</version>
   <description>FERRO operator web page (NUC): live position / velocity / acceleration, jog, teach and program, error frequency, connection. Exposes user data only - no kinematics or configuration.</description>
   <maintainer email="akshay@example.com">Akshay</maintainer>
   <license>Proprietary</license>
@@ -13,5 +13,6 @@
   <exec_depend>ferro_msgs</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch_ros</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
   <export><build_type>ament_python</build_type></export>
 </package>

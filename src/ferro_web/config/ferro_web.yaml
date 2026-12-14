@@ -7,6 +7,7 @@ ferro_web:
     title: "FERRO Cobot"
     viewer_pin: ""             # "" = anyone on the network can WATCH; set a PIN to restrict
     operator_pin: "ekts00332"  # operator password (letters + digits) - jog, enable, teach, run, recordings
+    developer_pin: "ferrodev26"  # developer password: operator + record collision references, edit limits
     allow_control: true        # false = monitor-only page for the FMS team
     max_speed: 0.25            # cap on every motion started from the web (0..1)
     max_jog_deg: 10.0          # biggest jog step

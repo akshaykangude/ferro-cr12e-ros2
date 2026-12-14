@@ -147,3 +147,36 @@ class UrdfModel:
             out.append([round(T[0][3], 5), round(T[1][3], 5), round(T[2][3], 5)] +
                        [round(x, 5) for x in _quat(T)])
         return out
+
+    def joint_axes(self, q, names):
+        """For the collision guard's load correction (stays on the NUC): world origin + axis of each named joint
+        and the 4x4 world frame of the last joint's child link (flange). Returns ([(o, z)], F) as numpy arrays."""
+        import numpy as np
+        cache, child = {}, {j["name"]: c for c, j in self.joints.items()}
+
+        def world(link, depth=0):
+            if link in cache:
+                return cache[link]
+            j = self.joints.get(link)
+            if j is None or depth > 64:
+                T = _T()
+            else:
+                T = _mul(world(j["parent"], depth + 1), j["T"])
+                v = q.get(j["name"], 0.0)
+                if j["mimic"]:
+                    v = q.get(j["mimic"][0], 0.0) * j["mimic"][1] + j["mimic"][2]
+                if j["type"] in ("revolute", "continuous"):
+                    T = _mul(T, _T(_axis_angle(j["axis"], v)))
+                elif j["type"] == "prismatic":
+                    T = _mul(T, _T(None, [a * v for a in j["axis"]]))
+            cache[link] = T
+            return T
+
+        out = []
+        for n in names:
+            c = child[n]
+            j = self.joints[c]
+            T = np.array(_mul(world(j["parent"]), j["T"]))          # joint frame (axis rotates about it)
+            a = np.asarray(j["axis"], float)
+            out.append((T[:3, 3], T[:3, :3] @ (a / (np.linalg.norm(a) or 1.0))))
+        return out, np.array(world(child[names[-1]]))
