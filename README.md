@@ -1,6 +1,6 @@
 # FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v4.0.0
 
-> **New in v4.0.0 — collision detection for recipes.** A developer records a reference of a recipe (2 cycles,
+> **Release v4.0.0 (14 December 2026, tested and verified on the real arm) — collision detection for recipes.** A developer records a reference of a recipe (2 cycles,
 > real tool + real part on the new **GRIP** steps); Operator / Monitor run it **with or without** collision
 > detection. On a hit the arm stops and holds; after the reset (automatic or the button) the same step continues.
 > Another part weight is corrected by its gravity torque. New **Developer** login (`developer_pin` in
@@ -9,8 +9,9 @@
 >
 > | version | branch |
 > |---|---|
-> | 4.0.0 (collision detection) | `test/v4.0` |
-> | 3.0.8 (tool selector, product name) | `main`, `release/v3.0.8` |
+> | 4.0.0 (collision detection) | `main`, `release/v4.0` |
+> | 5.0.0-dev (next, test line) | `test/v5.0` |
+> | 3.0.8 (tool selector, product name) | `release/v3.0.8` |
 > | 3.0.6 (Monitor role, TCP jog, global speed / accel) | `release/v3.0.6` |
 
 This is the **web-application / UI-UX** copy of the FERRO ROS 2 Humble workspace. It is a
