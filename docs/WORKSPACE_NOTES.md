@@ -7,7 +7,7 @@ The URDF was built from the Ferro 14R-12P-CAN STEP file and checked against the 
 | **look** | `ros2 launch ferro_description display.launch.py ee:=gripper_2f camera:=true` | RViz + joint sliders |
 | **mock** | `ros2 launch ferro_bringup mock.launch.py ee:=gripper_2f` | ros2_control mock hardware + MoveIt + RViz (fastest) |
 | **Gazebo** | `ros2 launch ferro_gazebo sim.launch.py ee:=gripper_3f camera:=true` | Gazebo Harmonic physics + MoveIt + RViz |
-| **real** | `ros2 launch ferro_bringup real.launch.py monitor:=true` | CANalyst-II → CAN1 nodes 1-3, CAN2 nodes 4-6 + MoveIt + RViz + monitor |
+| **real** | `ros2 launch ferro_bringup real.launch.py monitor:=true` | CANalyst-II → CAN1 nodes 1-6 (one bus) + MoveIt + RViz + monitor |
 | **real, no arm** | `ros2 launch ferro_bringup real.launch.py transport:=sim monitor:=true` | the whole real stack against simulated drives |
 | **Isaac Sim** | `ros2 launch ferro_bringup isaac.launch.py` | Isaac Sim physics through `/isaac_joint_states`/`/isaac_joint_commands` |
 

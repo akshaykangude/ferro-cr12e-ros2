@@ -241,7 +241,7 @@ Alternative: `calibrate_zero` (monitor *Calibrate 0…* or `/ferro_driver/calibr
 | bus | CANalyst channel | bit rate | nodes | joints |
 |---|---|---|---|---|
 | CAN1 | 0 | 1 Mbit/s | 1, 2, 3 | J1, J2, J3 (HTS-32) |
-| CAN2 | 1 | 1 Mbit/s | 4, 5, 6 | J4, J5, J6 (HTS-17) |
+| CAN1 | 0 | 1 Mbit/s | 4, 5, 6 | J4, J5, J6 (HTS-17) - same bus |
 
 Each bus needs 120 Ω termination at both ends. Any other wiring (for example all six nodes on CAN1) is supported by changing only `channel` / `node` per joint in `ferro_driver.yaml`; bit rates are `bitrate_can1` / `bitrate_can2`.
 
@@ -431,7 +431,7 @@ Main parameters (`ferro_driver/config/ferro_driver.yaml`):
 
 ## 8.2 `can_doctor` (package `ferro_driver`) – CAN diagnosis
 
-`ros2 run ferro_driver can_doctor [--expect "1:1,2,3;2:4,5,6"] [--ratios "1:101"] [--no-reset]`
+`ros2 run ferro_driver can_doctor [--expect "1:1,2,3,4,5,6"] [--ratios "1:101"] [--no-reset]`
 
 Read-only: never writes a controlword. Per channel it searches the bit rate, discovers nodes (heartbeats, NMT boot-ups, SDO sweep 1…127), compares expected and found nodes, tries SDO variants, runs an ACK test (TX error counter), and prints identity, heartbeat time, state, fault, mode, position, speed, torque and limits for each motor. It ends with a summary table, a verdict per motor and a report file `can_master_report_<date>.txt`.
 

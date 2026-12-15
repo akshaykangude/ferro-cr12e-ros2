@@ -10,7 +10,7 @@ simulation), and build your own ROS 2 nodes on top.
 
 - A PC with **Ubuntu 22.04** (ROS 2 Humble runs on 22.04).
 - For the real arm: the **CANalyst-II** USB-CAN adapter and the arm powered and wired (CAN1 → J1-J3,
-  CAN2 → J4-J6).
+  CAN1 → J4-J6 as well: all six joints on one bus).
 - Internet (to install ROS 2 and the dependencies).
 
 > No hardware? You can still run everything in **simulation** (RViz + MoveIt). Skip the CAN steps.

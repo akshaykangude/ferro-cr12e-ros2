@@ -1,6 +1,6 @@
 # FERRO real-arm driver (ferro_driver/can_bridge) - tested CAN layout:
-#   CAN1 (channel 0): nodes 1,2,3 -> joint_1..3      CAN2 (channel 1): nodes 4,5,6 -> joint_4..6
-# Any other wiring works: just change channel/node per joint (e.g. all six on channel 0).
+#   ONE bus: CAN1 (channel 0) carries nodes 1..6 -> joint_1..6 (bitrate_can2 is then unused)
+# Any other wiring works: just change channel/node per joint (two buses: joint_4..6 channel 1).
 ferro_driver:
   ros__parameters:
     transport: canalyst            # canalyst | sim   (launch arg transport:= overrides)
@@ -50,6 +50,6 @@ ferro_driver:
     joint_1: {channel: 0, node: 1, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 2.0944, max_acceleration: 3.0, rated_torque: 281.0}
     joint_2: {channel: 0, node: 2, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 2.0944, max_acceleration: 3.0, rated_torque: 281.0}
     joint_3: {channel: 0, node: 3, ratio: 101.0, direction: 1, lower: -2.7925, upper: 2.7925, max_velocity: 2.0944, max_acceleration: 3.0, rated_torque: 281.0}
-    joint_4: {channel: 1, node: 4, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 3.1416, max_acceleration: 5.0, rated_torque: 51.0}
-    joint_5: {channel: 1, node: 5, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 3.1416, max_acceleration: 5.0, rated_torque: 51.0}
-    joint_6: {channel: 1, node: 6, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 3.1416, max_acceleration: 5.0, rated_torque: 51.0}
+    joint_4: {channel: 0, node: 4, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 3.1416, max_acceleration: 5.0, rated_torque: 51.0}
+    joint_5: {channel: 0, node: 5, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 3.1416, max_acceleration: 5.0, rated_torque: 51.0}
+    joint_6: {channel: 0, node: 6, ratio: 101.0, direction: 1, lower: -6.2832, upper: 6.2832, max_velocity: 3.1416, max_acceleration: 5.0, rated_torque: 51.0}

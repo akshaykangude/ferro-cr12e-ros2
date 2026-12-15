@@ -3,10 +3,10 @@
 can_doctor (master_doctor.py) - automatic CAN diagnosis of ALL motors on BOTH CANalyst-II channels.
 Motors are NEVER enabled (no controlword writes): only reads + NMT state commands.
 
-Default layout:  CAN1 = motors 1,2,3     CAN2 = motors 4,5,6
+Default layout:  CAN1 = motors 1..6 (all joints on one bus; two buses: --expect "1:1,2,3;2:4,5,6")
 
     ros2 run ferro_driver can_doctor
-    ros2 run ferro_driver can_doctor --expect "1:1,2,3;2:4,5,6" --ratios "1:101"
+    ros2 run ferro_driver can_doctor --expect "1:1,2,3,4,5,6" --ratios "1:101"
     ros2 run ferro_driver can_doctor --no-reset          (do not send NMT reset-communication)
 
 Per channel it does:
@@ -59,7 +59,7 @@ def _quiet_del(self):
 canalystii.CanalystDevice.__del__ = _quiet_del
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--expect", default="1:1,2,3;2:4,5,6", help='expected motors, e.g. "1:1,2,3;2:4,5,6"')
+ap.add_argument("--expect", default="1:1,2,3,4,5,6", help='expected motors, e.g. "1:1,2,3,4,5,6"')
 ap.add_argument("--ratios", default="1:101", help='gear ratio per node, e.g. "1:101,2:101,4:81"')
 ap.add_argument("--default-ratio", type=int, default=81)
 ap.add_argument("--max-node", type=int, default=127)
@@ -297,7 +297,7 @@ if traffic[0] and traffic[1] and len(same) >= max(1, min(len({f[1] for f in traf
     WIRED = True
     log("    !! CAN1 and CAN2 see the SAME frames %s -> the channels are wired together." %
         ", ".join("0x%03X" % i for i in sorted(same)))
-    log("       Expected two separate buses (1-3 on CAN1, 4-6 on CAN2). Check the wiring.")
+    log("       The arm uses ONE bus (CAN1); CAN2 should be silent / unconnected. Check the wiring.")
 else:
     WIRED = False
     log("    OK: CAN1 and CAN2 are separate buses")

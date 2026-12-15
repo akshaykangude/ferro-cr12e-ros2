@@ -1,4 +1,4 @@
-"""ros2 run ferro_driver can_doctor [--expect "1:1,2,3;2:4,5,6"] - read-only CAN diagnosis (never enables)."""
+"""ros2 run ferro_driver can_doctor [--expect "1:1,2,3,4,5,6"] - read-only CAN diagnosis (never enables)."""
 import runpy
 import sys
 
