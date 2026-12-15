@@ -430,7 +430,7 @@ body:not(.dev) .devo{display:none!important}
           <div class="form" id="pfForm" style="display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:13px">
             <label>Name</label><input id="pfName">
             <label>Curve</label><select id="pfType">
-              <option value="scurve7">7-segment S-curve (jerk-limited)</option><option value="sine">S-shape (sine)</option>
+              <option value="scurve7">7-segment S-curve (jerk-limited)</option><option value="sine7">7-segment sine S-curve (smooth jerk)</option><option value="sine">S-shape (sine)</option>
               <option value="trapezoid">Trapezoid (fastest, hard corners)</option><option value="quintic">Quintic (5th order)</option>
               <option value="septic">Septic (7th order, softest)</option><option value="cycloidal">Cycloidal (sine, no cruise)</option></select>
             <label>Velocity %</label><input type="number" min="5" max="100" step="5" data-k="vel">
@@ -886,7 +886,7 @@ function profFill(p){$("#pfName").value=p.name;$("#pfType").value=p.type;$("#pfN
   $$("#pfForm [data-k]").forEach(e=>{const k=e.dataset.k;e.value=k==="jog_smooth_ms"?p[k]:Math.round(p[k]*100)});profJerk()}
 function profEdit(){const d={name:$("#pfName").value.trim(),type:$("#pfType").value,note:$("#pfNote").value};
   $$("#pfForm [data-k]").forEach(e=>{const k=e.dataset.k;d[k]=k==="jog_smooth_ms"?+e.value:(+e.value)/100});return d}
-function profJerk(){$('[data-k="jerk"]').disabled=$("#pfType").value!=="scurve7"}
+function profJerk(){$('[data-k="jerk"]').disabled=!["scurve7","sine7"].includes($("#pfType").value)}
 $("#pfList").onclick=e=>{const d=e.target.closest("[data-pn]");if(!d)return;pfSel=d.dataset.pn;profRender()};
 $("#pfForm").oninput=()=>{profJerk();clearTimeout(profPlot._t);profPlot._t=setTimeout(profPlot,250)};
 ["#pfJ","#pfDist","#pfSpd","#pfCmp"].forEach(s=>$(s).onchange=profPlot);

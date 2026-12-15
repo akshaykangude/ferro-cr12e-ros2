@@ -100,6 +100,8 @@ PROFILES = {}            # name -> profile dict (filled by ProfileLib); built-in
 SHAPES = {
     "trapezoid": "Trapezoid - constant acceleration (fastest, jerky corners)",
     "scurve7": "7-segment S-curve - jerk-limited, tunable smoothness",
+    "sine7": "7-segment sine S-curve - acceleration: smooth sine rise, dwell, sine fall; cruise; deceleration the "
+             "same (area acc = area dec, amplitudes may differ); smooth jerk like septic, tunable smoothness",
     "sine": "S-shape (sine) - sine-shaped acceleration, no jerk steps",
     "quintic": "Quintic - 5th-order polynomial (zero velocity + acceleration at the ends)",
     "septic": "Septic - 7th-order polynomial (also zero jerk at the ends, softest)",
@@ -149,8 +151,8 @@ class ShapedProfile:
         if self.shape == "trapezoid":
             self.r = 0.0
         ta, td = V / (Aa * k), V / (Ad * k)
-        if self.shape == "scurve7":                      # jerk limit: each jerk phase >= a / jmax
-            need = 2.0 * max(Aa, Ad) / (J * min(ta, td))
+        if self.shape in ("scurve7", "sine7"):           # jerk limit: each jerk phase >= a / jmax
+            need = (math.pi if self.shape == "sine7" else 2.0) * max(Aa, Ad) / (J * min(ta, td))
             if need > self.r:
                 self.r = min(1.0, need)
                 k = 1.0 - self.r / 2.0
@@ -173,10 +175,15 @@ class ShapedProfile:
         if r < 1e-6:
             return u, u * u / 2, 1.0
         a0, rj = 1.0 / (1.0 - r / 2.0), r / 2.0
+        sine7 = self.shape == "sine7"                    # acceleration rises / falls as half a sine wave
         if u <= rj:
+            if sine7:
+                c = math.pi / rj
+                return a0 * (u / 2 - math.sin(c * u) / (2 * c)), \
+                    a0 * (u * u / 4 + (math.cos(c * u) - 1) / (2 * c * c)), a0 * (1 - math.cos(c * u)) / 2
             return a0 * u * u / (2 * rj), a0 * u ** 3 / (6 * rj), a0 * u / rj
         if u <= 1 - rj:
-            w1, W1 = a0 * rj / 2, a0 * rj * rj / 6
+            w1, W1 = a0 * rj / 2, a0 * rj * rj * ((0.25 - 1 / math.pi ** 2) if sine7 else 1 / 6)
             x = u - rj
             return w1 + a0 * x, W1 + w1 * x + a0 * x * x / 2, a0
         w, W, a = self._ramp(1 - u)
@@ -226,6 +233,8 @@ DEFAULTS = [
      "jog_dec": 0.4, "note": "soft start and stop"},
     {"name": "Ultra smooth septic", "type": "septic", "acc": 0.7, "dec": 0.7, "jog_smooth_ms": 200, "jog_acc": 0.3,
      "jog_dec": 0.3, "note": "zero jerk at both ends - liquids, fragile parts, heavy tool"},
+    {"name": "Sine 7-segment", "type": "sine7", "jerk": 0.6, "jog_smooth_ms": 150, "jog_acc": 0.4, "jog_dec": 0.4,
+     "note": "acc: sine rise - dwell - sine fall, cruise, dec the same; smooth jerk, keeps a cruise phase"},
     {"name": "Gentle place", "type": "scurve7", "vel": 0.8, "acc": 0.8, "dec": 0.4, "jerk": 0.8,
      "note": "fast start, long soft braking - placing parts"},
 ]
@@ -271,9 +280,15 @@ class ProfileLib:
             c = clean(p)
             if c["name"] not in BUILTIN:
                 self.items[c["name"]] = c
+        added = False
+        if items and int((data or {}).get("defaults_v", 1)) < 2:     # profiles added to the defaults later
+            for p in DEFAULTS:
+                if p["type"] == "sine7" and p["name"] not in self.items:
+                    self.items[p["name"]] = clean(p)
+                    added = True
         PROFILES.clear()
         PROFILES.update(self.items)
-        if not items:
+        if not items or added:
             self.save()
 
     def reload_if_changed(self):
@@ -289,7 +304,7 @@ class ProfileLib:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"format": "ferro_profiles/1", "saved": time.strftime("%Y-%m-%d %H:%M"),
+                json.dump({"format": "ferro_profiles/1", "defaults_v": 2, "saved": time.strftime("%Y-%m-%d %H:%M"),
                            "profiles": list(self.items.values())}, f, indent=1)
             os.replace(tmp, self.path)
             self._mtime = os.path.getmtime(self.path)

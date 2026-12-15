@@ -35,7 +35,7 @@ d = tempfile.mkdtemp()
 link = FakeLink()
 core = Core(link, d, operator_pin="op", log=lambda *a: None)
 link.core = core
-assert len(core.profile_info()["profiles"]) == 6
+assert len(core.profile_info()["profiles"]) == 7          # incl. Sine 7-segment
 ok, m = core.profile_save({"name": "Pick soft", "type": "quintic", "acc": 0.5})
 assert ok, m
 assert core.set_active_profiles(move="Pick soft", jog="trapezoid")[0]
@@ -56,3 +56,14 @@ core.jog(0, 1, 1, 0.2)
 assert calls[-1] == "trapezoid", calls[-1]
 print("PASS: %d curves, path re-timing (%.2f s scurve / %.2f s septic), library + active profiles, program step "
       "/ default / jog profiles reach ferro_api" % (len(mp.SHAPES), t[-1], t2[-1]))
+
+# sine 7-segment: smooth jerk (starts at 0, no steps), area under acc = area under dec, amplitudes may differ
+import numpy as _np
+_p = mp.ShapedProfile({"type": "sine7", "acc": 1.0, "dec": 0.5, "jerk": 0.6}, 1.0, 1.0, 2.0, 40.0)
+_t = _np.linspace(0, _p.T, 40001)
+_a = _np.array([_p.eval(x)[2] for x in _t])
+_dt = _t[1] - _t[0]
+_j = _np.gradient(_a, _dt)
+assert abs(_a[_a > 0].sum() * _dt + _a[_a < 0].sum() * _dt) < 1e-3 and abs(_a.max() - 2 * -_a.min()) < 1e-6
+assert abs(_j[1]) < 0.05 * abs(_j).max() and _np.abs(_np.diff(_j)).max() < 0.01 * abs(_j).max()
+print("PASS sine7: smooth jerk, area acc = area dec")
