@@ -342,6 +342,7 @@ gives it the **timing** (the planned joint path is re-timed along its length).
 | curve | character |
 |---|---|
 | 7-segment S-curve | jerk-limited; *Smoothness* 0 % = trapezoid corners … 100 % = only jerk phases |
+| 7-segment sine S-curve (4.1) | acceleration: half sine rise – dwell – half sine fall, cruise, deceleration the same (area acc = area dec, peaks from Acceleration / Deceleration); smooth jerk starting and ending at zero. Profile **Sine 7-segment** |
 | S-shape (sine) | sine-shaped acceleration, no jerk steps |
 | Trapezoid | constant acceleration, shortest time |
 | Quintic / Septic | 5th / 7th-order polynomial (septic: also zero jerk at the ends, softest) |

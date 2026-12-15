@@ -1,4 +1,9 @@
-# FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v4.0.1
+# FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v4.1.0
+
+> **v4.1.0 (15 December 2026, release, main = `release/v4.0`):** new motion curve **Sine 7-segment** – acceleration
+> rises as half a sine wave, dwells, falls as half a sine wave; deceleration the same; smooth jerk that starts and
+> ends at zero (like the septic) while keeping a cruise phase. In the Profiles tab (type "7-segment sine S-curve"),
+> per program step, for moves and jog, and in the SDK / REST `profile=`. Every joint follows the same curve.
 
 > **v4.0.1 (15 December 2026):** **motion profiles** like the Windows app (7-segment S-curve, S-shape sine,
 > trapezoid, quintic, septic, cycloidal; named + tunable; per program step, for moves and for jog; new **Profiles**
