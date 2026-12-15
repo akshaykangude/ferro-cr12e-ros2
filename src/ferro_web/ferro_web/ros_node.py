@@ -193,7 +193,16 @@ class RosLink:
         r, err = self._call(self.trig[name], Trigger.Request(), 15.0)
         return (r.success, r.message) if r else (False, err)
 
-    def move_joints(self, rad, speed, relative, planner, accel=0.0):
+    @staticmethod
+    def _prof(req, profile):
+        """motion profile (name or JSON) - older ferro_msgs without the field: MoveIt timing"""
+        if profile:
+            try:
+                req.profile = str(profile)
+            except (AttributeError, TypeError):
+                pass
+
+    def move_joints(self, rad, speed, relative, planner, accel=0.0, profile=None):
         req = MoveJoints.Request()
         req.positions = [float(x) for x in rad]
         req.speed, req.relative, req.planner = float(speed), bool(relative), planner
@@ -201,10 +210,11 @@ class RosLink:
             req.accel = float(accel or 0.0)
         except (AttributeError, TypeError):
             pass
+        self._prof(req, profile)
         r, err = self._call(self.mj, req, 180.0)
         return (r.success, r.message) if r else (False, err)
 
-    def move_pose(self, xyz, quat, relative, tool_frame, linear, speed):
+    def move_pose(self, xyz, quat, relative, tool_frame, linear, speed, profile=None):
         """xyz m, quat [x y z w]; relative=True: offset in the base frame or (tool_frame) the TCP frame."""
         req = MovePose.Request()
         t = req.target
@@ -213,6 +223,7 @@ class RosLink:
         (t.pose.orientation.x, t.pose.orientation.y, t.pose.orientation.z,
          t.pose.orientation.w) = (float(v) for v in quat)
         req.speed, req.linear, req.relative = float(speed), bool(linear), bool(relative)
+        self._prof(req, profile)
         r, err = self._call(self.mp, req, 180.0)
         return (r.success, r.message) if r else (False, err)
 
@@ -225,13 +236,14 @@ class RosLink:
         r, err = self._call(self.gr, req, 15.0)
         return (r.success, r.message) if r else (False, err)
 
-    def move_named(self, name, speed, accel=0.0):
+    def move_named(self, name, speed, accel=0.0, profile=None):
         req = MoveNamed.Request()
         req.name, req.group, req.speed = name, "", float(speed)
         try:
             req.accel = float(accel or 0.0)
         except (AttributeError, TypeError):
             pass
+        self._prof(req, profile)
         r, err = self._call(self.mn, req, 180.0)
         return (r.success, r.message) if r else (False, err)
 
@@ -279,7 +291,8 @@ class RosInterface:
         self.k += 1
         if self.k % 4 == 0:
             keep = ("t", "mode", "ready", "moving", "enabled", "fault", "message", "joints", "drives",
-                    "loop_hz", "run", "selected", "errors_24h", "last_cmd", "coll")
+                    "loop_hz", "run", "selected", "errors_24h", "last_cmd", "coll",
+            "profiles")
             links = {k: v["ok"] for k, v in st["links"].items() if isinstance(v, dict) and "ok" in v}
             self.p_st.publish(String(data=json.dumps(dict({k: st[k] for k in keep}, links=links), default=str)))
 

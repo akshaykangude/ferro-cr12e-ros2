@@ -4,6 +4,7 @@ float64   speed               # 0..1 velocity/acceleration scaling (0 = default 
 float64   accel               # 0..1 acceleration scaling (0 = same as speed)
 string    planner             # "" / "ompl" (collision-avoiding) | "ptp" (Pilz point-to-point)
 bool      relative            # positions are offsets to the current joints
+string    profile             # motion profile: "" = MoveIt timing | scurve | trapezoid | quintic | library name | JSON dict
 ---
 bool    success
 string  message

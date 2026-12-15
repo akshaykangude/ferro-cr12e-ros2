@@ -24,6 +24,7 @@ import time
 from collections import deque
 
 from .collguard import CollisionGuard
+from .motion_profiles import BUILTIN as PROF_BUILTIN, ProfileLib, preview as prof_preview
 
 TRIGGERS = ("enable", "disable", "fault_reset", "stop", "estop")
 NAME_RE = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
@@ -131,6 +132,10 @@ class Core:
         self.developer_pin = str(developer_pin or "")
         self.part_kg = 0.0                  # part held by the gripper (set by grip steps)
         self.coll = CollisionGuard(self, self.data_dir, log)
+        # motion profiles (~/.ferro/motion_profiles.json, shared with ferro_api / SDK): "" = MoveIt timing
+        self.profiles = ProfileLib()
+        self.move_profile = ""              # moves: program steps without own curve, Home / Zero / Go-to
+        self.jog_profile = ""               # jog steps (joint + TCP)
 
     # ------------------------------------------------------------------ sessions
     def login(self, pin, want):
@@ -312,6 +317,7 @@ class Core:
             "rec": {"on": self.rec["on"], "name": self.rec["name"], "n": self.rec["n"],
                     "dur": round(time.time() - self.rec["t0"], 1) if self.rec["on"] else 0},
             "errors_24h": sum(1 for e in self.events if e["t"] > time.time() - 86400 and e.get("level") != "info"),
+            "profiles": {"move": self.move_profile, "jog": self.jog_profile},
             "coll": {"mode": self.coll.mode, "held": self.coll.held, "need_manual": self.coll.need_manual,
                      "event": self.coll.event, "trips": self.coll.trips, "dev": self.coll.dev, "lim": self.coll.lim,
                      "auto_in": (round(max(0.0, float(self.coll.settings["auto_s"]) -
@@ -326,6 +332,18 @@ class Core:
         if not ok:
             self.event("COMMAND", None, 0, "%s failed: %s" % (what, msg), level="warn")
         return ok, msg
+
+    def _pkw(self, name):
+        """kwargs for a link move: the profile definition travels with the request (JSON), so ferro_api needs no
+        copy of the library. "" / unknown = MoveIt timing."""
+        name = (name or "").strip()
+        if not name:
+            return {}
+        if name in PROF_BUILTIN:
+            return {"profile": name}
+        self.profiles.reload_if_changed()
+        p = self.profiles.get(name)
+        return {"profile": json.dumps(p)} if p else {}
 
     def _speed(self, v):
         try:
@@ -375,7 +393,8 @@ class Core:
         try:
             delta = [0.0] * n
             delta[j] = math.radians(d * st)
-            return self._result(*self.link.move_joints(delta, self._speed(speed), True, "ptp"),
+            return self._result(*self.link.move_joints(delta, self._speed(speed), True, "ptp",
+                                                       **self._pkw(self.jog_profile)),
                                 "jog J%d %+.1f°" % (j + 1, d * st))
         finally:
             self.motion_lock.release()
@@ -387,7 +406,8 @@ class Core:
         if not self.motion_lock.acquire(blocking=False):
             return False, "busy"
         try:
-            return self._result(*self.link.move_named(self.home_pose, self._speed(speed)), "home")
+            return self._result(*self.link.move_named(self.home_pose, self._speed(speed),
+                                                      **self._pkw(self.move_profile)), "home")
         finally:
             self.motion_lock.release()
 
@@ -421,6 +441,55 @@ class Core:
         m = mt + mp
         com = [(mt * 0.5 * a + mp * a) / m for a in t] if m > 0 else [0.0, 0.0, 0.0]
         return [m] + com
+
+    # ------------------------------------------------------------------ motion profiles
+    def profile_info(self):
+        self.profiles.reload_if_changed()
+        return {"profiles": list(self.profiles.items.values()), "builtin": list(PROF_BUILTIN),
+                "move": self.move_profile, "jog": self.jog_profile}
+
+    def set_active_profiles(self, move=None, jog=None):
+        names = set(PROF_BUILTIN) | set(self.profiles.names()) | {""}
+        for v in (move, jog):
+            if v is not None and v not in names:
+                return False, "unknown motion profile %s" % v
+        if move is not None:
+            self.move_profile = move
+        if jog is not None:
+            self.jog_profile = jog
+        self.log("motion profile: moves %s, jog %s" % (self.move_profile or "MoveIt", self.jog_profile or "MoveIt"))
+        return True, "moves: %s · jog: %s" % (self.move_profile or "MoveIt timing", self.jog_profile or "MoveIt timing")
+
+    def profile_save(self, p, old_name=None):
+        try:
+            c = self.profiles.put(p or {}, old_name=old_name or None)
+        except ValueError as e:
+            return False, str(e)
+        if old_name and old_name != c["name"]:
+            self.move_profile = c["name"] if self.move_profile == old_name else self.move_profile
+            self.jog_profile = c["name"] if self.jog_profile == old_name else self.jog_profile
+        return True, "profile saved: %s" % c["name"]
+
+    def profile_delete(self, name):
+        if not self.profiles.delete(name):
+            return False, "no profile %s" % name
+        self.move_profile = "" if self.move_profile == name else self.move_profile
+        self.jog_profile = "" if self.jog_profile == name else self.jog_profile
+        return True, "profile deleted: %s" % name
+
+    def profile_preview(self, p, joint=0, dist_deg=60.0, speed=0.2):
+        """position / velocity / acceleration / jerk of one joint, rest to rest (for the page)"""
+        prof = p if isinstance(p, dict) else (self.profiles.get(p) or (p if p in PROF_BUILTIN else "scurve"))
+        t, q, v, a, j = prof_preview(prof, math.radians(max(1.0, min(360.0, float(dist_deg)))),
+                                     max(0, min(5, int(joint))), self._speed(speed))
+        k = max(1, len(t) // 300)
+        deg = 180.0 / math.pi
+        r = lambda arr: [round(float(x) * deg, 3) for x in arr[::k]]      # noqa: E731
+        trap = (prof == "trapezoid") or (isinstance(prof, dict) and prof.get("type") == "trapezoid")
+        return {"t": [round(float(x), 4) for x in t[::k]], "pos": r(q), "vel": r(v), "acc": r(a), "jerk": r(j),
+                "T": round(float(t[-1]), 3), "vmax": round(float(max(abs(x) for x in v)) * deg, 1),
+                "amax": round(float(max(abs(x) for x in a)) * deg, 1),
+                "jmax": None if trap else round(float(max(abs(x) for x in j)) * deg, 1)}
 
     def set_part(self, kg):
         self.part_kg = max(0.0, min(50.0, float(kg)))
@@ -483,7 +552,7 @@ class Core:
                     r = quat_rot(dq, v)
                     xyz = [v[i] - r[i] for i in range(3)]
         return self._motion(lambda: self.link.move_pose(xyz, rpy_to_quat(*rpy), True, bool(tool_frame), bool(linear),
-                                                        self._speed(speed)),
+                                                        self._speed(speed), **self._pkw(self.jog_profile)),
                             "TCP %s %+g %s (%s%s)" % (axis.upper(), d * st, "mm" if axis in "xyz" else "deg",
                                                       "tool" if tool_frame else "base",
                                                       "" if self.tool == "none" or axis in "xyz" else ", about tool tip"))
@@ -505,7 +574,7 @@ class Core:
             off = quat_rot(quat, t)
             xyz = [xyz[i] - off[i] for i in range(3)]    # flange position = tip - R(flange)*tool_offset
         return self._motion(lambda: self.link.move_pose(xyz, quat, False, False, bool(linear),
-                                                        self._speed(speed)),
+                                                        self._speed(speed), **self._pkw(self.move_profile)),
                             "TCP to %s mm %s deg" % ([round(v, 1) for v in xyz_mm], [round(v, 1) for v in rpy_deg]))
 
     def zero(self, speed):
@@ -517,7 +586,8 @@ class Core:
         if not self.motion_lock.acquire(blocking=False):
             return False, "busy"
         try:
-            return self._result(*self.link.move_named("zero", self._speed(speed)), "zero")
+            return self._result(*self.link.move_named("zero", self._speed(speed),
+                                                      **self._pkw(self.move_profile)), "zero")
         finally:
             self.motion_lock.release()
 
@@ -536,7 +606,8 @@ class Core:
             return False, "busy"
         try:
             return self._result(*self.link.move_joints(q, self._speed(speed), False,
-                                                       "ompl" if planner == "free" else "ptp"), "move")
+                                                       "ompl" if planner == "free" else "ptp",
+                                                       **self._pkw(self.move_profile)), "move")
         finally:
             self.motion_lock.release()
 
@@ -580,10 +651,14 @@ class Core:
                     raise ValueError("step uses unknown point %s" % s.get("point"))
                 steps.append({"type": t, "point": s["point"], "joints_deg": points[s["point"]],
                               "speed": self._speed(s.get("speed", 0.2))})
+                if s.get("profile"):                                  # own motion profile for this step
+                    steps[-1]["profile"] = str(s["profile"])[:40]
             elif t == "wait":
                 steps.append({"type": "wait", "s": max(0.0, min(600.0, float(s.get("s", 1))))})
             elif t in ("home", "zero"):
                 steps.append({"type": t, "speed": self._speed(s.get("speed", 0.2))})
+                if s.get("profile"):
+                    steps[-1]["profile"] = str(s["profile"])[:40]
             elif t == "grip":               # close / open the gripper; part_kg = weight now held (None: unchanged)
                 if s.get("action") not in ("close", "open"):
                     raise ValueError("grip step: action close or open")
@@ -612,10 +687,12 @@ class Core:
         if s["type"] in ("ptp", "free"):
             return self.link.move_joints([math.radians(x) for x in s["joints_deg"]],
                                          self._speed(s["speed"] * sc), False,
-                                         "ompl" if s["type"] == "free" else "ptp", accel=ac)
+                                         "ompl" if s["type"] == "free" else "ptp", accel=ac,
+                                         **self._pkw(s.get("profile") or self.move_profile))
         if s["type"] in ("home", "zero"):
             return self.link.move_named(self.home_pose if s["type"] == "home" else "zero",
-                                        self._speed(s.get("speed", 0.2) * sc), accel=ac)
+                                        self._speed(s.get("speed", 0.2) * sc), accel=ac,
+                                        **self._pkw(s.get("profile") or self.move_profile))
         if s["type"] == "grip":
             ok, m = (self.link.gripper(s["action"]) if hasattr(self.link, "gripper")
                      else (True, "no gripper service"))
@@ -818,6 +895,10 @@ class Core:
                                     cmd == "step", c.get("speed_scale", 1.0), c.get("accel", 0.0), col) + (None,)
         if cmd == "stop_program":
             return self.stop_program() + (None,)
+        if cmd == "profiles":
+            return True, "", self.profile_info()
+        if cmd == "profile_active":
+            return self.set_active_profiles(c.get("move"), c.get("jog")) + (None,)
         if cmd == "coll_info":
             return True, "", self.coll.info(c.get("program") or self.selected)
         if cmd == "coll_reset":

@@ -226,6 +226,7 @@ body:not(.dev) .devo{display:none!important}
     <button data-p="graphs"><svg viewBox="0 0 24 24"><path d="M3 20h18M4 16l5-6 4 4 7-9"/></svg>Graphs</button>
     <button data-p="jog" class="ctl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5M9 5l3-3 3 3M9 19l3 3 3-3"/></svg>Jog</button>
     <button data-p="program"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>Program</button>
+    <button data-p="prof"><svg viewBox="0 0 24 24"><path d="M3 20c4 0 4-16 9-16s5 16 9 16"/></svg>Profiles</button>
     <button data-p="coll"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Collision</button>
     <button data-p="errors"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>Errors<span class="badge" id="errBadge"></span></button>
     <button data-p="api"><svg viewBox="0 0 24 24"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M14 4l-4 16"/></svg>API</button>
@@ -408,6 +409,50 @@ body:not(.dev) .devo{display:none!important}
               <button class="btn sm" id="addGrip" title="close / open the gripper; Part kg = weight held from now on (collision + gravity)">+ GRIP</button>
             </span></h2>
           <div class="scroll"><table><thead><tr><th>#</th><th>Instruction</th><th>Target</th><th>Speed / time</th><th></th></tr></thead><tbody id="stBody"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================== MOTION PROFILES -->
+    <section class="page" id="p-prof">
+      <div class="card" style="margin-bottom:14px">
+        <h2>Motion profiles <div class="grow"></div>
+          <span class="mut" style="font-size:12px">moves</span><select id="pfMove" class="ctl"></select>
+          <span class="mut" style="font-size:12px">jog</span><select id="pfJog" class="ctl"></select></h2>
+        <p class="mut" style="font-size:12px">MoveIt plans the collision-free path, the profile gives it the timing. "MoveIt timing" = no profile.
+          A program step can have its own curve (Program tab); steps without one, Home / Zero / Go-to use the <b>moves</b> profile,
+          jog steps the <b>jog</b> profile. Shared with ferro_api and the Python SDK (<span class="mono">~/.ferro/motion_profiles.json</span>).</p>
+      </div>
+      <div class="grid" style="grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:14px">
+        <div class="card">
+          <h3>Saved profiles <div class="grow"></div><button class="btn sm ctl" id="pfNew">+ New</button><button class="btn sm ctl" id="pfDup">Duplicate</button></h3>
+          <div id="pfList" style="max-height:220px;overflow:auto;margin-bottom:10px"></div>
+          <div class="form" id="pfForm" style="display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:13px">
+            <label>Name</label><input id="pfName">
+            <label>Curve</label><select id="pfType">
+              <option value="scurve7">7-segment S-curve (jerk-limited)</option><option value="sine">S-shape (sine)</option>
+              <option value="trapezoid">Trapezoid (fastest, hard corners)</option><option value="quintic">Quintic (5th order)</option>
+              <option value="septic">Septic (7th order, softest)</option><option value="cycloidal">Cycloidal (sine, no cruise)</option></select>
+            <label>Velocity %</label><input type="number" min="5" max="100" step="5" data-k="vel">
+            <label>Acceleration %</label><input type="number" min="2" max="100" step="5" data-k="acc">
+            <label>Deceleration %</label><input type="number" min="2" max="100" step="5" data-k="dec">
+            <label>Smoothness %</label><input type="number" min="0" max="100" step="5" data-k="jerk" title="7-segment S-curve only: 0 = trapezoid corners, 100 = no constant-acceleration phase">
+            <label>Jog accel %</label><input type="number" min="5" max="100" step="5" data-k="jog_acc">
+            <label>Jog braking %</label><input type="number" min="5" max="100" step="5" data-k="jog_dec">
+            <label>Jog smoothing ms</label><input type="number" min="0" max="400" step="10" data-k="jog_smooth_ms">
+            <label>Note</label><input id="pfNote">
+          </div>
+          <div class="row ctl" style="margin-top:10px;gap:8px"><button class="btn pri sm" id="pfSave">💾 Save</button><button class="btn bad sm" id="pfDel">🗑 Delete</button></div>
+        </div>
+        <div class="card">
+          <h3>Preview <div class="grow"></div>
+            <select id="pfJ"><option value="0">J1</option><option value="1">J2</option><option value="2">J3</option><option value="3">J4</option><option value="4">J5</option><option value="5">J6</option></select>
+            <input type="number" id="pfDist" value="60" min="1" max="360" style="width:70px" title="distance °">°
+            <span class="mut" style="font-size:12px">speed</span><input type="number" id="pfSpd" value="20" min="1" max="100" style="width:60px">%
+            <span class="mut" style="font-size:12px">compare</span><select id="pfCmp"></select></h3>
+          <div id="pfInfo" class="mono" style="font-size:12px;white-space:pre-wrap"></div>
+          <canvas id="pfCv" style="width:100%;height:420px;display:block"></canvas>
+          <div class="mut" style="font-size:11.5px">position ° · velocity °/s · acceleration °/s² · jerk °/s³ of one joint, rest to rest. Cyan = edited profile, amber dashed = compare.</div>
         </div>
       </div>
     </section>
@@ -613,7 +658,7 @@ $("#logout").onclick=logout;
 /* ============================================================ navigation */
 let page="overview";
 $$("#nav button").forEach(b=>b.onclick=()=>{page=b.dataset.p;$$("#nav button").forEach(x=>x.classList.toggle("on",x===b));
-  $$(".page").forEach(p=>p.classList.toggle("on",p.id==="p-"+page));if(page==="errors")loadErrors();if(page==="program")loadProgList();if(page==="graphs")loadRecs();if(page==="api")loadDoc();if(page==="coll")loadColl();V3.mount(page);resizeCharts()});
+  $$(".page").forEach(p=>p.classList.toggle("on",p.id==="p-"+page));if(page==="errors")loadErrors();if(page==="program")loadProgList();if(page==="graphs")loadRecs();if(page==="api")loadDoc();if(page==="coll")loadColl();if(page==="prof")loadProf();V3.mount(page);resizeCharts()});
 
 /* ============================================================ data buffers */
 const BUF=1500; const LIVE={T:[],P:[[],[],[],[],[],[]],V:[[],[],[],[],[],[]],A:[[],[],[],[],[],[]],E:[[],[],[],[],[],[]]};
@@ -775,7 +820,8 @@ function renderProg(){const pts=Object.keys(prog.points);const ro=role!=="operat
      <td style="white-space:nowrap" class="ctl"><button class="btn sm" data-up="${i}">▲</button> <button class="btn sm" data-dn="${i}">▼</button> <button class="btn sm" data-ds="${i}">✕</button></td></tr>`;
     const tgt=s.type==="ptp"||s.type==="free"?`<span class="mono">${esc(s.point)}</span>`:s.type==="home"?"home pose":s.type==="zero"?"all joints 0°":"—";
     const par=s.type==="wait"?`<input type="number" min="0" step="0.1" value="${s.s}" data-ws="${i}" style="width:74px" ${ro?"disabled":""}> s`
-      :`<input type="number" min="1" max="100" value="${Math.round(Math.min(s.speed||.2,API.info?.max_speed||1)*100)}" max="${Math.round((API.info?.max_speed||1)*100)}" data-sp="${i}" style="width:64px" ${ro?"disabled":""}> %`;
+      :`<input type="number" min="1" max="100" value="${Math.round(Math.min(s.speed||.2,API.info?.max_speed||1)*100)}" max="${Math.round((API.info?.max_speed||1)*100)}" data-sp="${i}" style="width:64px" ${ro?"disabled":""}> %`+
+       (["ptp","free","home","zero"].includes(s.type)?` <select data-pf="${i}" ${ro?"disabled":""} title="motion profile of this step">${profOpts(s.profile||"","active")}</select>`:"");
     return`<tr data-i="${i}" class="${i===selStep?"sel":""}"><td class="mono mut">${i+1}</td><td><span class="tag ${typ[1]} steptype">${typ[0]}</span></td><td>${tgt}</td><td>${par}</td>
      <td style="white-space:nowrap" class="ctl"><button class="btn sm" data-up="${i}">▲</button> <button class="btn sm" data-dn="${i}">▼</button> <button class="btn sm" data-ds="${i}">✕</button></td></tr>`}).join("")
    :'<tr><td colspan="5" class="mut">No steps. Add MOVE / WAIT / HOME instructions.</td></tr>'}
@@ -787,7 +833,7 @@ $("#stBody").onclick=e=>{const b=e.target.closest("button"),tr=e.target.closest(
   if(!b){if(tr){selStep=+tr.dataset.i;renderProg()}return}
   const sw=(i,j)=>{if(j<0||j>=prog.steps.length)return;[prog.steps[i],prog.steps[j]]=[prog.steps[j],prog.steps[i]];selStep=j};
   if(b.dataset.up)sw(+b.dataset.up,+b.dataset.up-1);if(b.dataset.dn)sw(+b.dataset.dn,+b.dataset.dn+1);if(b.dataset.ds)prog.steps.splice(+b.dataset.ds,1);renderProg()};
-$("#stBody").onchange=e=>{const t=e.target;if(t.dataset.sp!=null)prog.steps[+t.dataset.sp].speed=Math.max(.01,Math.min(API.info?.max_speed||1,t.value/100));if(t.dataset.ws!=null)prog.steps[+t.dataset.ws].s=Math.max(0,+t.value);
+$("#stBody").onchange=e=>{const t=e.target;if(t.dataset.pf!=null){if(t.value)prog.steps[+t.dataset.pf].profile=t.value;else delete prog.steps[+t.dataset.pf].profile}if(t.dataset.sp!=null)prog.steps[+t.dataset.sp].speed=Math.max(.01,Math.min(API.info?.max_speed||1,t.value/100));if(t.dataset.ws!=null)prog.steps[+t.dataset.ws].s=Math.max(0,+t.value);
   if(t.dataset.ga!=null)prog.steps[+t.dataset.ga].action=t.value;if(t.dataset.gw!=null)prog.steps[+t.dataset.gw].wait_s=Math.max(0,+t.value);
   if(t.dataset.gk!=null)prog.steps[+t.dataset.gk].part_kg=t.value===""?null:Math.max(0,+t.value)};
 function addStep(s){const at=selStep>=0?selStep+1:prog.steps.length;prog.steps.splice(at,0,s);selStep=at;renderProg()}
@@ -825,6 +871,47 @@ function updRun(r){if(!r)return;$("#runMsg").textContent=(r.running?"▶ running
   const st=r.running&&r.name===prog.name?r.step:-1;if(st!==lastRunStep){lastRunStep=st;$$("#stBody tr").forEach((tr,i)=>tr.classList.toggle("run",i===st))}}
 
 
+
+/* ============================================================ motion profiles */
+let PF={profiles:[],builtin:["scurve","trapezoid","quintic"],move:"",jog:""},pfSel=null;
+function profOpts(cur,emptyLabel){const all=[...PF.builtin,...PF.profiles.map(p=>p.name)];if(cur&&!all.includes(cur))all.push(cur);
+  return `<option value="">${emptyLabel==="active"?"(active profile)":"MoveIt timing"}</option>`+all.map(n=>`<option ${n===cur?"selected":""}>${esc(n)}</option>`).join("")}
+async function profFetch(){try{PF=await API.get("/api/profiles")}catch(e){}}
+async function loadProf(){await profFetch();if(!pfSel||!PF.profiles.find(p=>p.name===pfSel))pfSel=PF.profiles[0]?.name||null;profRender()}
+function profRender(){$("#pfMove").innerHTML=profOpts(PF.move,"");$("#pfJog").innerHTML=profOpts(PF.jog,"");
+  $("#pfCmp").innerHTML='<option value="">—</option>'+[...PF.builtin,...PF.profiles.map(p=>p.name)].map(n=>`<option ${n===$("#pfCmp").value?"selected":""}>${esc(n)}</option>`).join("");
+  $("#pfList").innerHTML=PF.profiles.map(p=>`<div data-pn="${esc(p.name)}" style="padding:6px 8px;border-radius:7px;cursor:pointer;${p.name===pfSel?"background:rgba(45,212,238,.15);":""}"><b>${esc(p.name)}</b> <span class="mut" style="font-size:11.5px">${esc(p.type)}${p.note?" · "+esc(p.note):""}</span></div>`).join("")||'<span class="mut">none</span>';
+  const p=PF.profiles.find(x=>x.name===pfSel);if(p)profFill(p);profPlot()}
+function profFill(p){$("#pfName").value=p.name;$("#pfType").value=p.type;$("#pfNote").value=p.note||"";
+  $$("#pfForm [data-k]").forEach(e=>{const k=e.dataset.k;e.value=k==="jog_smooth_ms"?p[k]:Math.round(p[k]*100)});profJerk()}
+function profEdit(){const d={name:$("#pfName").value.trim(),type:$("#pfType").value,note:$("#pfNote").value};
+  $$("#pfForm [data-k]").forEach(e=>{const k=e.dataset.k;d[k]=k==="jog_smooth_ms"?+e.value:(+e.value)/100});return d}
+function profJerk(){$('[data-k="jerk"]').disabled=$("#pfType").value!=="scurve7"}
+$("#pfList").onclick=e=>{const d=e.target.closest("[data-pn]");if(!d)return;pfSel=d.dataset.pn;profRender()};
+$("#pfForm").oninput=()=>{profJerk();clearTimeout(profPlot._t);profPlot._t=setTimeout(profPlot,250)};
+["#pfJ","#pfDist","#pfSpd","#pfCmp"].forEach(s=>$(s).onchange=profPlot);
+$("#pfMove").onchange=$("#pfJog").onchange=async()=>{const r=await API.post("/api/profile/active",{move:$("#pfMove").value,jog:$("#pfJog").value});
+  toast((r.ok?"✓ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad");if(r.profiles)PF=r};
+$("#pfSave").onclick=async()=>{const d=profEdit();if(!d.name)return toast("give the profile a name","bad");
+  const r=await API.post("/api/profile/save",{profile:d,old_name:pfSel});toast((r.ok?"✓ ":"✗ ")+(r.msg||""),r.ok?"ok":"bad");if(r.ok){PF=r;pfSel=d.name;profRender()}};
+$("#pfDel").onclick=async()=>{if(!pfSel||!confirm("Delete the profile "+pfSel+"?"))return;const r=await API.post("/api/profile/delete",{name:pfSel});
+  toast(r.msg||"",r.ok?"ok":"bad");if(r.ok){PF=r;pfSel=PF.profiles[0]?.name||null;profRender()}};
+$("#pfNew").onclick=$("#pfDup").onclick=async e=>{const base=e.target.id==="pfDup"?profEdit():{type:"scurve7"};let n=e.target.id==="pfDup"?base.name+" copy":"New profile",k=2;
+  while(PF.profiles.find(p=>p.name===n))n=(e.target.id==="pfDup"?base.name+" copy ":"New profile ")+k++;base.name=n;
+  const r=await API.post("/api/profile/save",{profile:base});if(r.ok){PF=r;pfSel=n;profRender()}else toast(r.msg||"","bad")};
+async function profPlot(){const cv=$("#pfCv");if(!cv.clientWidth)return;const body={joint:+$("#pfJ").value,dist_deg:+$("#pfDist").value||60,speed:(+$("#pfSpd").value||20)/100};
+  const sets=[{p:profEdit(),c:"#2dd4ee",dash:[]}];if($("#pfCmp").value)sets.push({p:$("#pfCmp").value,c:"#f5a524",dash:[6,4]});
+  const res=[];for(const s of sets){try{const r=await API.post("/api/profile/preview",{...body,profile:s.p});if(r.ok)res.push({...r,c:s.c,dash:s.dash,name:typeof s.p==="string"?s.p:(s.p.name||s.p.type)})}catch(e){}}
+  $("#pfInfo").textContent=res.map(r=>`${r.name.padEnd(22).slice(0,22)} time ${r.T.toFixed(2)} s | vel ${r.vmax} °/s | acc ${r.amax} °/s² | jerk ${r.jmax==null?"steps":r.jmax+" °/s³"}`).join("\n");
+  const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio,x=cv.getContext("2d");x.clearRect(0,0,W,H);if(!res.length)return;
+  const keys=["pos","vel","acc","jerk"],rowH=H/4,T=Math.max(...res.map(r=>r.T))||1,L=46*devicePixelRatio;
+  keys.forEach((k,ri)=>{let lo=0,hi=0;res.forEach((r,i)=>{let a=r[k];if(k==="jerk"&&i>0&&res[0].jmax!=null){const m=res[0].jmax*1.5;a=a.map(v=>Math.max(-m,Math.min(m,v)))}a.forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v)})});
+    if(hi-lo<1e-9){hi=lo+1}const y0=ri*rowH+8*devicePixelRatio,h=rowH-16*devicePixelRatio,Y=v=>y0+h-(v-lo)/(hi-lo)*h,X=t=>L+(W-L-8)*t/T;
+    x.strokeStyle="#223041";x.lineWidth=1;x.strokeRect(L,y0,W-L-8,h);x.fillStyle="#8aa0b4";x.font=10*devicePixelRatio+"px sans-serif";
+    x.fillText(["pos °","vel °/s","acc °/s²","jerk °/s³"][ri],2,y0+12*devicePixelRatio);x.fillText(fmtAxis(hi),2,y0+26*devicePixelRatio);x.fillText(fmtAxis(lo),2,y0+h);
+    if(lo<0&&hi>0){x.beginPath();x.moveTo(L,Y(0));x.lineTo(W-8,Y(0));x.stroke()}
+    res.forEach((r,i)=>{let a=r[k];if(k==="jerk"&&i>0&&res[0].jmax!=null){const m=res[0].jmax*1.5;a=a.map(v=>Math.max(-m,Math.min(m,v)))}
+      x.strokeStyle=r.c;x.setLineDash(r.dash.map(v=>v*devicePixelRatio));x.lineWidth=1.8*devicePixelRatio;x.beginPath();r.t.forEach((t,j)=>x.lineTo(X(t),Y(a[j])));x.stroke();x.setLineDash([])})})}
 /* ============================================================ collision */
 let CI=null,collT=null;
 async function loadColl(){const r=await API.get("/api/programs");const S_=$("#cProg"),cur=S_.value||prog.name||(S&&S.selected)||"";
@@ -1048,6 +1135,7 @@ function mdHtml(md){const inl=t=>esc(t).replace(/`([^`]+)`/g,"<code>$1</code>").
 /* ============================================================ start */
 function start(r){role=r;$("#login").style.display="none";document.body.classList.toggle("viewonly",r!=="operator");
   if(!isDev)isDev=store.get("ferro_dev")==="1"&&r==="operator";document.body.classList.toggle("dev",isDev);
+  profFetch();
   if(r!=="operator"&&page==="jog")$("#nav button[data-p=overview]").click();connect();loadRecs();loadProgList();renderProg();V3.mount(page);resizeCharts()}
 (async function boot(){buildPad();buildGauges();buildJog();buildTcp();requestAnimationFrame(frame);
   try{const r=await fetch("/api/info",{cache:"no-store"});if(!r.ok)throw 0;API.info=await r.json()}

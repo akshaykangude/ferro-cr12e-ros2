@@ -228,6 +228,11 @@ curl -s -X POST -H "X-Token: $TOK" $NUC/api/program/run -d '{"name":"Recipe_A","
 | `GET /api/coll/curve?name=&j=0` | – (reference band + live torque of one joint) |
 | `POST /api/coll/{settings,suggest,clear}`, run with `"collision":"record"/"add"` | developer login on the web page only |
 
+Motion profiles: `GET /api/profiles`, `POST /api/profile/{preview,save,delete,active}`; ROS commands
+`{"cmd":"profiles"}` and `{"cmd":"profile_active","move":"Soft quintic","jog":"trapezoid"}`; active profiles in
+every `/api/state` sample as `"profiles"`. The robot services `/ferro/move_joints`, `/ferro/move_named`,
+`/ferro/move_pose` have a `profile` field (name or JSON dict).
+
 Collision state is in every `/api/state` sample and in `/ferro_web/status` as `"coll"`:
 `{"mode": "off|record|monitor", "held": false, "event": "...", "need_manual": false, "auto_in": 2.1,
 "trips": 0, "dev": [6 x N*m], "lim": [6 x N*m]}`. Python example without ROS:

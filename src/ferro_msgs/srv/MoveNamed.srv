@@ -3,6 +3,7 @@ string  name
 string  group                 # "" = arm
 float64 speed
 float64 accel                 # 0..1 acceleration scaling (0 = same as speed)
+string    profile             # motion profile: "" = MoveIt timing | scurve | trapezoid | quintic | library name | JSON dict
 ---
 bool    success
 string  message

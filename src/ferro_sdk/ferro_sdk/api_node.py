@@ -20,6 +20,8 @@ REST / JSON (Windows apps, PLC gateways, web pages, Excel, LabVIEW ... - no ROS 
                           "linear":false, "speed":0.3}
   POST /api/move/relative {"dx":0,"dy":0,"dz":-0.05,"droll":0,"dpitch":0,"dyaw":0,"frame":"world|tool","linear":true}
   POST /api/move/named   {"name":"ready", "group":"arm"}
+  any move: "profile": "Soft quintic" | "scurve" | {"type":"scurve7","acc":0.8,"dec":0.4,...}  (motion profile:
+           MoveIt plans the path, the profile times it)   POST /api/profiles   POST /api/profile/default {"name"}
   POST /api/gripper      {"command":"open|close"} or {"position":0.5}
   POST /api/stop | /api/estop | /api/enable | /api/disable | /api/fault_reset
   POST /api/scene/box    {"name":"fixture","size":[0.2,0.3,0.1],"x":0.6,"y":0,"z":0.05}
@@ -203,7 +205,8 @@ class FerroApi(Node):
         try:
             r = self._motion(lambda: self.robot.move_joints(list(req.positions), speed=req.speed or None,
                                                             planner=req.planner or "ompl", relative=req.relative,
-                                                            accel=getattr(req, "accel", 0.0) or None))
+                                                            accel=getattr(req, "accel", 0.0) or None,
+                                                            profile=getattr(req, "profile", "") or None))
             return self._fill(res, r)
         except Exception as e:  # noqa: BLE001
             res.success, res.message = False, str(e)
@@ -216,24 +219,28 @@ class FerroApi(Node):
             if not t.header.frame_id:
                 p.frame = self.robot.base_frame
             if req.relative:
-                r = self._motion(lambda: self._relative_from_pose(p, req.linear, req.speed))
+                r = self._motion(lambda: self._relative_from_pose(p, req.linear, req.speed,
+                                                                  getattr(req, "profile", "") or None))
             else:
                 r = self._motion(lambda: self.robot.move_pose(p, speed=req.speed or None, linear=req.linear,
-                                                              planner=req.planner or None))
+                                                              planner=req.planner or None,
+                                                              profile=getattr(req, "profile", "") or None))
             return self._fill(res, r)
         except Exception as e:  # noqa: BLE001
             res.success, res.message = False, str(e)
             return res
 
-    def _relative_from_pose(self, p, linear, speed):
+    def _relative_from_pose(self, p, linear, speed, profile=None):
         rr, pp, yy = p.rpy
         frame = "tool" if p.frame in ("tool", "tcp", self.robot.tcp_frame) else "world"
-        return self.robot.move_relative(p.x, p.y, p.z, rr, pp, yy, frame=frame, linear=linear, speed=speed or None)
+        return self.robot.move_relative(p.x, p.y, p.z, rr, pp, yy, frame=frame, linear=linear, speed=speed or None,
+                                        profile=profile)
 
     def _srv_named(self, req, res):
         try:
             r = self._motion(lambda: self.robot.move_named(req.name, speed=req.speed or None, group=req.group or None,
-                                                           accel=getattr(req, "accel", 0.0) or None))
+                                                           accel=getattr(req, "accel", 0.0) or None,
+                                                           profile=getattr(req, "profile", "") or None))
             return self._fill(res, r)
         except Exception as e:  # noqa: BLE001
             res.success, res.message = False, str(e)
@@ -358,19 +365,28 @@ class FerroApi(Node):
         def res(x):
             return {"success": bool(x.success), "message": x.message, "duration": getattr(x, "duration", 0.0)}
 
+        prof = b.get("profile") or None          # motion profile: name or dict (see /api/profiles)
+        if path == "/api/profiles":                # GET-like: list the library (POST {} works too)
+            r.profiles.reload_if_changed()
+            return {"success": True, "profiles": list(r.profiles.items.values()), "builtin": ["scurve", "trapezoid",
+                    "quintic"], "default": r.default_profile}
+        if path == "/api/profile/default":         # {"name": "Soft quintic"} | {"name": ""} = MoveIt timing
+            r.default_profile = b.get("name") or None
+            return {"success": True, "message": "default motion profile: %s" % (r.default_profile or "MoveIt timing")}
         if path == "/api/move/joints":
             return res(self._motion(lambda: r.move_joints(b["positions"], speed=speed, planner=b.get("planner", "ompl"),
-                                                          relative=bool(b.get("relative", False)))))
+                                                          relative=bool(b.get("relative", False)), profile=prof)))
         if path == "/api/move/pose":
             p = _pose_from_json(b, r.base_frame)
             return res(self._motion(lambda: r.move_pose(p, speed=speed, linear=bool(b.get("linear", False)),
-                                                        planner=b.get("planner"))))
+                                                        planner=b.get("planner"), profile=prof)))
         if path == "/api/move/relative":
             return res(self._motion(lambda: r.move_relative(
                 b.get("dx", 0.0), b.get("dy", 0.0), b.get("dz", 0.0), b.get("droll", 0.0), b.get("dpitch", 0.0),
-                b.get("dyaw", 0.0), frame=b.get("frame", "world"), linear=bool(b.get("linear", True)), speed=speed)))
+                b.get("dyaw", 0.0), frame=b.get("frame", "world"), linear=bool(b.get("linear", True)), speed=speed,
+                profile=prof)))
         if path == "/api/move/named":
-            return res(self._motion(lambda: r.move_named(b["name"], speed=speed, group=b.get("group"))))
+            return res(self._motion(lambda: r.move_named(b["name"], speed=speed, group=b.get("group"), profile=prof)))
         if path == "/api/move/path":
             pts = [_pose_from_json(w, r.base_frame) for w in b["waypoints"]]
             return res(self._motion(lambda: r.move_path(pts, speed=speed)))
@@ -406,7 +422,10 @@ class FerroApi(Node):
 ENDPOINTS = {
     "GET /api/state": "joints, TCP pose, ready, moving, gripper",
     "GET /api/info": "joint names, limits, named poses, frames, planners",
-    "POST /api/move/joints": '{"positions":[6 rad], "speed":0.3, "planner":"ompl|ptp", "relative":false}',
+    "POST /api/move/joints": '{"positions":[6 rad], "speed":0.3, "planner":"ompl|ptp", "relative":false, '
+                             '"profile":"Soft quintic"}',
+    "POST /api/profiles": "motion profile library (~/.ferro/motion_profiles.json) + built-in names",
+    "POST /api/profile/default": '{"name":"S-curve 7-segment"} - used by every move without "profile" ("" = MoveIt)',
     "POST /api/move/pose": '{"x","y","z", "roll","pitch","yaw" | "qx","qy","qz","qw", "frame":"world", '
                            '"linear":false, "speed":0.3}',
     "POST /api/move/relative": '{"dx","dy","dz","droll","dpitch","dyaw", "frame":"world|tool", "linear":true}',

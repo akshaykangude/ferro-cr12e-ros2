@@ -67,9 +67,10 @@ class FakeLink:
     def gripper(self, action):
         return True, action
 
-    def move_joints(self, rad, speed, relative, planner, accel=0.0):
+    def move_joints(self, rad, speed, relative, planner, accel=0.0, profile=None):
         """quintic joint-linear move, 10 ms steps; peak speed ~ speed x 90 deg/s"""
         self.stop.clear()
+        self.last_profile = profile
         q0 = self.q.copy()
         q1 = q0 + np.asarray(rad) if relative else np.asarray(rad, float)
         d = q1 - q0
@@ -92,7 +93,7 @@ class FakeLink:
             self.qd[:], self.acc[:] = 0, 0
         return True, "done"
 
-    def move_named(self, name, speed, accel=0.0):
+    def move_named(self, name, speed, accel=0.0, profile=None):
         return self.move_joints(np.zeros(6), speed, False, "ptp")
 
 

@@ -334,6 +334,27 @@ Torque comes from `/ferro_driver/drive_states` (real arm, 100 Hz) or `/ferro/sta
 the guard samples at 50 Hz. Reference files: `~/.ferro_web/collision/<recipe>.coll.json`, limits:
 `~/.ferro_web/collision/settings.json`.
 
+### 7.4d Motion profiles (Profiles tab)
+
+Same curves as the Windows FERRO Studio Motion profile tab. MoveIt plans the collision-free **path**, the profile
+gives it the **timing** (the planned joint path is re-timed along its length).
+
+| curve | character |
+|---|---|
+| 7-segment S-curve | jerk-limited; *Smoothness* 0 % = trapezoid corners … 100 % = only jerk phases |
+| S-shape (sine) | sine-shaped acceleration, no jerk steps |
+| Trapezoid | constant acceleration, shortest time |
+| Quintic / Septic | 5th / 7th-order polynomial (septic: also zero jerk at the ends, softest) |
+| Cycloidal | sine-based rest-to-rest, no cruise phase |
+
+Per profile: Velocity, Acceleration, Deceleration (% of the joint limits × the speed), Smoothness, Jog accel /
+braking / smoothing. Saved profiles: New / Duplicate / Save / Delete (operator); preview of position, velocity,
+acceleration and jerk of one joint with *compare*. **moves** / **jog** at the top choose the active profiles
+("MoveIt timing" = none): every program step can also choose its own curve in the Program tab (the drop-down next
+to the speed); steps without one, Home / Zero / Go-to use the *moves* profile, jog steps the *jog* profile.
+Library file: `~/.ferro/motion_profiles.json` (shared with `ferro_api` and the Python SDK:
+`robot.move_joints(q, profile="Soft quintic")`, REST `"profile"` on every move).
+
 ### 7.5 Program file format
 
 ```json

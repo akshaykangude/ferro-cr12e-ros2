@@ -27,6 +27,10 @@ ferro_web.server - HTTP server (Python standard library only, nothing to install
   GET  /api/coll/curve?name=X&j=0   reference + allowed band + live torque of one joint
   POST /api/coll/reset         acknowledge a collision stop - the step continues   (any login, like Stop)
   POST /api/program/run        + "collision": "off|monitor" (any login), "record|add" (developer)
+  motion profiles (motion_profiles.py, library ~/.ferro/motion_profiles.json shared with ferro_api / SDK):
+  GET  /api/profiles           library + built-in names + active profiles (moves / jog)
+  POST /api/profile/preview {"profile": name | dict, "joint": 0, "dist_deg": 60, "speed": 0.2}   (any login)
+  POST /api/profile/save {"profile": {...}, "old_name": ""} | /delete {"name"} | /active {"move", "jog"} (operator)
   developer login only:  POST /api/coll/settings {use,pct,min,nsig,persist,reaction,auto_s,max_auto,filt_n,
                          impulse,learn}  |  POST /api/coll/suggest {"name"}  |  POST /api/coll/clear {"name"}
 """
@@ -38,7 +42,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 MAX_STREAMS = 25
 
 
@@ -142,6 +146,8 @@ def make_handler(core, web_dir, rate, title, model_info=None, mesh_bytes=None):
                     return
                 if u.path == "/api/stream":
                     return self._stream(q)
+                if u.path == "/api/profiles":
+                    return self._send(200, core.profile_info())
                 if u.path == "/api/coll":
                     return self._send(200, core.coll.info(q.get("name", [""])[0] or core.selected))
                 if u.path == "/api/coll/curve":
@@ -208,6 +214,27 @@ def make_handler(core, web_dir, rate, title, model_info=None, mesh_bytes=None):
                     else:
                         return self._send(404, {"error": "unknown endpoint"})
                     return self._send(200, {"ok": ok, "msg": msg})
+                if u.path.startswith("/api/profile/"):         # motion profiles
+                    if core.role(tok) is None:
+                        return self._send(401, {"ok": False, "msg": "login required"})
+                    if u.path == "/api/profile/preview":
+                        try:
+                            return self._send(200, {"ok": True, **core.profile_preview(
+                                body.get("profile") or "scurve", body.get("joint", 0), body.get("dist_deg", 60),
+                                body.get("speed", 0.2))})
+                        except (TypeError, ValueError) as e:
+                            return self._send(400, {"ok": False, "msg": str(e)})
+                    if core.role(tok) != "operator":
+                        return self._send(403, {"ok": False, "msg": "operator login required"})
+                    if u.path == "/api/profile/save":
+                        ok, msg = core.profile_save(body.get("profile") or {}, body.get("old_name"))
+                    elif u.path == "/api/profile/delete":
+                        ok, msg = core.profile_delete(body.get("name", ""))
+                    elif u.path == "/api/profile/active":
+                        ok, msg = core.set_active_profiles(body.get("move"), body.get("jog"))
+                    else:
+                        return self._send(404, {"error": "unknown endpoint"})
+                    return self._send(200, {"ok": ok, "msg": msg, **core.profile_info()})
                 if u.path.startswith("/api/coll/"):
                     if core.role(tok) is None:
                         return self._send(401, {"ok": False, "msg": "login required"})

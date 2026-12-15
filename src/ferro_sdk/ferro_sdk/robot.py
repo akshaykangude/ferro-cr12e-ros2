@@ -49,6 +49,7 @@ from std_srvs.srv import Trigger
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 from ferro_sdk.guard import Guard
+from ferro_sdk.motion_profiles import ProfileLib, parse as parse_profile, retime
 
 try:
     from ferro_msgs.msg import DriveStates
@@ -240,6 +241,8 @@ class Ferro:
         # motion guard: joint range + singularity check of every goal and planned trajectory (warn + correct)
         self.guard_enabled = True
         self.linear_fallback = True      # straight line impossible (singularity / range) -> collision-free joint move
+        self.profiles = ProfileLib()     # named motion profiles (~/.ferro/motion_profiles.json, shared with ferro_web)
+        self.default_profile = None      # None = MoveIt's own timing; a name / dict = re-time every move with it
         self._guard = None
         self._guard_warns = None
         self.planning_time = planning_time
@@ -516,8 +519,10 @@ class Ferro:
     # ------------------------------------------------------------------ motions
     def move_joints(self, positions: Sequence[float], speed: Optional[float] = None, planner: str = "ompl",
                     relative: bool = False, wait: bool = True, group: Optional[str] = None, _warns=None,
-                    accel: Optional[float] = None):
-        """Joint-space move. positions [rad] in group order (or a {joint: value} dict)."""
+                    accel: Optional[float] = None, profile=None):
+        """Joint-space move. positions [rad] in group order (or a {joint: value} dict).
+        profile: motion profile name (library / scurve / trapezoid / quintic) or dict - MoveIt plans the path,
+        the profile gives the timing (None = default_profile)."""
         names = self.group_joints(group)
         if isinstance(positions, dict):
             target = {k: float(v) for k, v in positions.items()}
@@ -541,19 +546,21 @@ class Ferro:
             c.joint_constraints.append(JointConstraint(joint_name=n, position=v, tolerance_above=1e-4,
                                                        tolerance_below=1e-4, weight=1.0))
         return self._plan_execute(c, speed, planner, group or self.arm_group, wait, warns=warns,
-                                  joint_goal=[target[n] for n in self.group_joints(group)], accel=accel)
+                                  joint_goal=[target[n] for n in self.group_joints(group)], accel=accel,
+                                  profile=profile)
 
     def move_named(self, name: str, speed: Optional[float] = None, group: Optional[str] = None, accel: Optional[float] = None,
-                   planner: str = "ompl", wait: bool = True):
+                   planner: str = "ompl", wait: bool = True, profile=None):
         group = group or self.arm_group
         poses = self.named_poses(group)
         if name not in poses:
             raise ValueError("unknown pose '%s' for group '%s' (known: %s)" % (name, group, ", ".join(poses)))
-        return self.move_joints(poses[name], speed=speed, planner=planner, group=group, wait=wait, accel=accel)
+        return self.move_joints(poses[name], speed=speed, planner=planner, group=group, wait=wait, accel=accel,
+                                profile=profile)
 
     def move_pose(self, *pose, speed: Optional[float] = None, linear: bool = False, frame: Optional[str] = None,
-                  planner: Optional[str] = None, wait: bool = True, tolerance: float = 0.0005):
-        """Move the TCP to a pose.
+                  planner: Optional[str] = None, wait: bool = True, tolerance: float = 0.0005, profile=None):
+        """Move the TCP to a pose. profile: see move_joints.
 
         move_pose(Pose(...)) | move_pose(PoseStamped) | move_pose(x, y, z) (keeps orientation)
         move_pose(x, y, z, roll, pitch, yaw) | move_pose(x, y, z, qx, qy, qz, qw)
@@ -570,14 +577,14 @@ class Ferro:
             warns = []
             if q is not None:
                 q, warns = self._better_ik(target, q)
-                return self.move_joints(q, speed=speed, planner=planner, wait=wait, _warns=warns)
+                return self.move_joints(q, speed=speed, planner=planner, wait=wait, _warns=warns, profile=profile)
             self._warn(self._reach_warning(target))
         c = self._pose_constraints(target, tolerance)
         return self._plan_execute(c, speed, planner, self.arm_group, wait, warns=self._reach_warning(target),
-                                  pose_goal=target)
+                                  pose_goal=target, profile=profile)
 
     def move_relative(self, dx=0.0, dy=0.0, dz=0.0, droll=0.0, dpitch=0.0, dyaw=0.0, frame: str = "world",
-                      linear: bool = True, speed: Optional[float] = None, wait: bool = True):
+                      linear: bool = True, speed: Optional[float] = None, wait: bool = True, profile=None):
         """Offset the TCP. frame="world" (base axes) or "tool" (TCP axes)."""
         cur = self.tcp_pose()
         if cur is None:
@@ -591,7 +598,7 @@ class Ferro:
             d = (dx, dy, dz)
             qn = quat_mul(dq, q)
         tgt = Pose(cur.x + d[0], cur.y + d[1], cur.z + d[2], *qn, frame=cur.frame)
-        return self.move_pose(tgt, speed=speed, linear=linear, wait=wait)
+        return self.move_pose(tgt, speed=speed, linear=linear, wait=wait, profile=profile)
 
     def move_path(self, waypoints: Sequence, speed: Optional[float] = None, step: float = 0.005,
                   avoid_collisions: bool = True, min_fraction: float = 0.99, wait: bool = True):
@@ -932,7 +939,7 @@ class Ferro:
         self._motions.discard(m)
 
     def _plan_execute(self, constraints, speed, planner, group, wait, warns=None, joint_goal=None, pose_goal=None,
-                      accel=None):
+                      accel=None, profile=None):
         pipeline, planner_id = self.PLANNERS.get(planner, (None, None))
         if pipeline is None:
             raise ValueError("planner must be one of %s" % ", ".join(self.PLANNERS))
@@ -951,14 +958,17 @@ class Ferro:
         goal.planning_options.replan = pipeline == "ompl"
         goal.planning_options.replan_attempts = 2
         guarded = self.guard_enabled and group == self.arm_group and self.guard() is not None
-        if guarded:                          # plan first, check the trajectory, then execute
+        prof = parse_profile(profile if profile is not None else self.default_profile, self.profiles) \
+            if group == self.arm_group else None
+        if guarded or prof:                  # plan first, check / re-time the trajectory, then execute
             goal.planning_options.plan_only = True
             goal.planning_options.replan = False
         warns = list(warns or [])
 
         def run(motion):
-            if guarded:
-                return self._guarded_run(goal, motion, planner, speed, warns, joint_goal, pose_goal)
+            if guarded or prof:
+                return self._guarded_run(goal, motion, planner, speed, warns, joint_goal, pose_goal, prof=prof,
+                                         accel=accel)
             if not self._move.wait_for_server(timeout_sec=10.0):
                 return Result(False, "/move_action not available (move_group running?)")
             gh = self._wait_future(self._move.send_goal_async(goal), 10.0)
@@ -1059,7 +1069,27 @@ class Ferro:
         self._warn(rep["warnings"])
         return "" if rep["ok"] else "; ".join(rep["warnings"])
 
-    def _guarded_run(self, goal, motion, planner, speed, warns, joint_goal, pose_goal):
+    def _retimed(self, robot_traj, prof, speed, accel):
+        """same path, new timing: the motion profile along the planned joint path"""
+        jt = robot_traj.joint_trajectory
+        if len(jt.points) < 2:
+            return robot_traj
+        lim = self.joint_limits()
+        vmax = [lim.get(n, {}).get("velocity", float("nan")) for n in jt.joint_names]
+        vmax = None if any(not (v == v and v > 0) for v in vmax) else vmax
+        t, q, qd, qdd = retime([list(p.positions) for p in jt.points], prof, self._speed(speed),
+                               accel if accel and accel > 0 else None, vmax=vmax, dt=0.02)
+        new = JointTrajectory(joint_names=list(jt.joint_names))
+        new.header = jt.header
+        for i in range(len(t)):
+            new.points.append(JointTrajectoryPoint(positions=[float(x) for x in q[i]],
+                                                   velocities=[float(x) for x in qd[i]],
+                                                   accelerations=[float(x) for x in qdd[i]],
+                                                   time_from_start=_dur(t[i])))
+        robot_traj.joint_trajectory = new
+        return robot_traj
+
+    def _guarded_run(self, goal, motion, planner, speed, warns, joint_goal, pose_goal, prof=None, accel=None):
         """plan -> check range + singularities -> correct (straight line -> joint move) -> execute."""
         def plan(g):
             if not self._move.wait_for_server(timeout_sec=10.0):
@@ -1116,6 +1146,8 @@ class Ferro:
             return self._with_warns(Result(False, "trajectory refused by guard: " + reason), warns)
         if getattr(motion, "_cancelled", False):
             return self._with_warns(Result(False, "motion cancelled"), warns)
+        if prof:                                   # MoveIt planned the path, the motion profile times it
+            out.planned_trajectory = self._retimed(out.planned_trajectory, prof, speed, accel)
         res = self._execute(out.planned_trajectory, motion)
         res.planning_time = out.planning_time
         return self._with_warns(res, warns)

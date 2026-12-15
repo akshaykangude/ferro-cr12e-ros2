@@ -1,4 +1,10 @@
-# FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v4.0.0
+# FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v4.0.1
+
+> **v4.0.1 (15 December 2026):** **motion profiles** like the Windows app (7-segment S-curve, S-shape sine,
+> trapezoid, quintic, septic, cycloidal; named + tunable; per program step, for moves and for jog; new **Profiles**
+> tab, REST and SDK `profile=`), and **all six joints on ONE CAN bus** (CAN1, nodes 1-6). Rebuild once
+> (`colcon build`): the move services got a `profile` field.
+>
 
 > **Release v4.0.0 (14 December 2026, tested and verified on the real arm) — collision detection for recipes.** A developer records a reference of a recipe (2 cycles,
 > real tool + real part on the new **GRIP** steps); Operator / Monitor run it **with or without** collision
@@ -9,7 +15,7 @@
 >
 > | version | branch |
 > |---|---|
-> | 4.0.0 (collision detection) | `main`, `release/v4.0` |
+> | 4.0.x (collision detection, motion profiles, one CAN bus) | `main`, `release/v4.0` |
 > | 5.0.0-dev (next, test line) | `test/v5.0` |
 > | 3.0.8 (tool selector, product name) | `release/v3.0.8` |
 > | 3.0.6 (Monitor role, TCP jog, global speed / accel) | `release/v3.0.6` |
