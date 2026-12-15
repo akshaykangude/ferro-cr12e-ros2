@@ -485,7 +485,7 @@ body:not(.dev) .devo{display:none!important}
             <label>filter samples <input type="number" min="1" max="10" data-g="filt_n" style="width:52px"></label>
             <label>reset <select data-g="reaction"><option value="auto">automatic</option><option value="manual">manual</option></select></label>
             <label>after s <input type="number" step="0.5" min="0.5" data-g="auto_s" style="width:56px"></label>
-            <label>max auto / min <input type="number" min="1" max="20" data-g="max_auto" style="width:52px"></label>
+            <label title="e.g. 3 collisions within 15 s: an obstacle stays in the way - self reset stops, manual reset needed">obstacle: <input type="number" min="1" max="20" data-g="max_auto" style="width:52px"> collisions in <input type="number" min="2" max="600" data-g="auto_window_s" style="width:60px"> s → manual</label>
             <label><input type="checkbox" data-g="learn"> learn clean cycles</label>
           </div>
           <div class="row devo" style="margin-top:10px"><button class="btn sm bad" id="cClear">🗑 Delete reference</button></div>

@@ -13,7 +13,7 @@ How it works
      If the load now differs from the recorded load (other part weight / reference recorded with the tool
      only), its gravity torque difference is removed first (needs the URDF from /robot_description).
   3. STOP: the motion is cancelled (/ferro/stop), the arm holds where it is. Reset = automatic after `auto_s`
-     (max `max_auto` per minute) or by the operator; then the SAME step is planned again from where the arm
+     (`max_auto` collisions within `auto_window_s` s = an obstacle -> manual reset) or by the operator; then the SAME step is planned again from where the arm
      stands and the program continues. Collision-free cycles are added to the reference (max 10 runs).
 """
 import hashlib
@@ -36,7 +36,7 @@ NAME_OK = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
 
 DEFAULTS = {"use": [True] * 6, "pct": [20.0, 25.0, 20.0, 10.0, 10.0, 10.0],
             "min": [14.0, 22.0, 18.0, 2.0, 2.0, 2.0],            # the values that work on the real arm (Windows)
-            "nsig": 4.0, "persist": 2, "reaction": "auto", "auto_s": 3.0, "max_auto": 3,
+            "nsig": 4.0, "persist": 2, "reaction": "auto", "auto_s": 3.0, "max_auto": 3, "auto_window_s": 60.0,
             "filt_n": 3, "impulse": 0.3, "learn": True, "blank_s": 0.6}
 
 
@@ -98,6 +98,7 @@ class CollisionGuard:
         self.event = None
         self.events = deque(maxlen=200)
         self.auto_times = deque(maxlen=20)
+        self.hit_times = deque(maxlen=50)
         self.trips = 0
         self.trip_t = 0.0
         self.learned = 0
@@ -163,7 +164,7 @@ class CollisionGuard:
             if k in new:
                 v = list(new[k])[:6]
                 s[k] = [bool(x) for x in v] if k == "use" else [max(0.0, float(x)) for x in v]
-        for k, lo, hi in (("nsig", 1, 10), ("persist", 1, 10), ("auto_s", 0.5, 60), ("max_auto", 1, 20),
+        for k, lo, hi in (("nsig", 1, 10), ("persist", 1, 10), ("auto_s", 0.5, 60), ("max_auto", 1, 20), ("auto_window_s", 2, 600),
                           ("filt_n", 1, 10), ("impulse", 0, 5), ("blank_s", 0, 3)):
             if k in new:
                 s[k] = max(lo, min(hi, float(new[k])))
@@ -382,12 +383,6 @@ class CollisionGuard:
                 self._resume.clear()
                 return True
             if s["reaction"] == "auto" and not self.need_manual and now - self.trip_t >= float(s["auto_s"]):
-                while self.auto_times and now - self.auto_times[0] > 60.0:
-                    self.auto_times.popleft()
-                if len(self.auto_times) >= int(s["max_auto"]):
-                    self.need_manual = True
-                    self._ev("%d auto resets in the last minute - manual reset needed" % len(self.auto_times))
-                    continue
                 self.auto_times.append(now)
                 self._clear_hold("auto reset after %.0f s" % float(s["auto_s"]))
                 return True
@@ -423,6 +418,15 @@ class CollisionGuard:
             self.need_manual = True
         self.core.link.trigger("stop")                      # cancel the motion: the arm holds where it is
         self._ev(self.event + " - arm stopped and holding", level="error")
+        if self.settings["reaction"] == "auto":            # Nth collision within the window: obstacle -> manual
+            win = float(self.settings.get("auto_window_s", 60.0))
+            self.hit_times.append(self.trip_t)
+            while self.hit_times and self.trip_t - self.hit_times[0] > win:
+                self.hit_times.popleft()
+            if len(self.hit_times) >= int(self.settings["max_auto"]):
+                self.need_manual = True
+                self._ev("%d collisions in %.0f s - obstacle in the way? manual reset needed"
+                         % (len(self.hit_times), win), level="error")
 
     # ------------------------------------------------------------------ 50 Hz sampling
     def _sample(self):

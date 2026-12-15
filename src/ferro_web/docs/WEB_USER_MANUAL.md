@@ -320,7 +320,7 @@ Same method as the Windows FERRO Studio Collision tab.
 2. **Operator / Monitor** – choose the recipe, `Collision: ON` → ▶ Run (or `Collision: off` to run without).
    Collision runs always start at step 1 and use the speed of the recording (the path matches the reference).
 3. **Stop** – the motion is cancelled and the arm holds where it is; a red bar shows the joint, the torque and the
-   reference. **Reset collision & continue** (or the automatic reset after *after s*, max *max auto / min*)
+   reference. **Reset collision & continue** (or the automatic reset after *after s*; *obstacle: N collisions in T s* - e.g. 3 in 15 s - stops the self reset and asks for a manual reset)
    plans the **same step again** from where the arm stands and the program continues.
 4. **Limits** (Collision tab, developer edits): per joint *Use*, *Cap %*, *Min N·m*; allowed deviation =
    the largest of cap % × |reference|, Min N·m, noise k × recorded noise. A stop needs *confirm* samples outside
