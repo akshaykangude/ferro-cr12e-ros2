@@ -408,6 +408,12 @@ body:not(.dev) .devo{display:none!important}
               <button class="btn sm" id="addZero">+ ZERO</button>
               <button class="btn sm" id="addGrip" title="close / open the gripper; Part kg = weight held from now on (collision + gravity)">+ GRIP</button>
             </span></h2>
+          <div class="row ctl" style="gap:6px;margin:0 0 8px" title="set the speed / motion curve of the selected step or of every move step at once">
+            <span class="mut">Speed</span><input id="allSpd" type="number" min="1" max="100" value="20" style="width:64px"> %
+            <button class="btn sm" id="spdSel">Set on selected step</button><button class="btn sm" id="spdAll">Set on all steps</button>
+            <span class="mut" style="margin-left:10px">Curve</span><select id="allPf"></select>
+            <button class="btn sm" id="pfSel">Set on selected step</button><button class="btn sm" id="pfAll">Set on all steps</button>
+          </div>
           <div class="scroll"><table><thead><tr><th>#</th><th>Instruction</th><th>Target</th><th>Speed / time</th><th></th></tr></thead><tbody id="stBody"></tbody></table></div>
         </div>
       </div>
@@ -808,6 +814,7 @@ $("#progSel").onchange=async()=>{const n=$("#progSel").value;if(!n)return;prog=a
   prog.points=prog.points||{};prog.steps=(prog.steps||[]).map(s=>({...s}));selStep=-1;$("#progName").value=prog.name;renderProg()};
 function nextPt(){let i=1;while(prog.points["P"+i])i++;return"P"+i}
 function renderProg(){const pts=Object.keys(prog.points);const ro=role!=="operator";
+  if($("#allPf"))$("#allPf").innerHTML=profOpts($("#allPf").value||"","active");
   $("#ptBody").innerHTML=pts.length?pts.map(n=>`<tr><td><b class="mono">${esc(n)}</b></td><td class="mono" style="font-size:12px">${prog.points[n].map(v=>fmt(v,1)).join("  ")}</td>
    <td style="white-space:nowrap" class="ctl"><button class="btn sm" data-go="${esc(n)}" title="move the robot to this point">Go</button> <button class="btn sm" data-tu="${esc(n)}" title="re-teach with the current pose">Touch-up</button> <button class="btn sm" data-dp="${esc(n)}">✕</button></td></tr>`).join("")
    :'<tr><td colspan="3" class="mut">No points yet — jog the robot, then press “Teach current pose”.</td></tr>';
@@ -836,6 +843,14 @@ $("#stBody").onclick=e=>{const b=e.target.closest("button"),tr=e.target.closest(
 $("#stBody").onchange=e=>{const t=e.target;if(t.dataset.pf!=null){if(t.value)prog.steps[+t.dataset.pf].profile=t.value;else delete prog.steps[+t.dataset.pf].profile}if(t.dataset.sp!=null)prog.steps[+t.dataset.sp].speed=Math.max(.01,Math.min(API.info?.max_speed||1,t.value/100));if(t.dataset.ws!=null)prog.steps[+t.dataset.ws].s=Math.max(0,+t.value);
   if(t.dataset.ga!=null)prog.steps[+t.dataset.ga].action=t.value;if(t.dataset.gw!=null)prog.steps[+t.dataset.gw].wait_s=Math.max(0,+t.value);
   if(t.dataset.gk!=null)prog.steps[+t.dataset.gk].part_kg=t.value===""?null:Math.max(0,+t.value)};
+const MOVE_STEPS=["ptp","free","home","zero"];
+function setOnSteps(key,all){const idx=all?prog.steps.map((_,i)=>i):(selStep>=0?[selStep]:[]);let n=0;
+  for(const i of idx){const s=prog.steps[i];if(!s||!MOVE_STEPS.includes(s.type))continue;
+    if(key==="speed")s.speed=Math.max(.01,Math.min(API.info?.max_speed||1,(+$("#allSpd").value||20)/100));
+    else{const v=$("#allPf").value;if(v)s.profile=v;else delete s.profile}n++}
+  renderProg();toast(n?`✓ ${key==="speed"?"speed "+$("#allSpd").value+" %":"curve "+($("#allPf").value||"(active)")} on ${n} step(s) — save the program`:"select a move step first",n?"ok":"bad")}
+$("#spdSel").onclick=()=>setOnSteps("speed",false);$("#spdAll").onclick=()=>setOnSteps("speed",true);
+$("#pfSel").onclick=()=>setOnSteps("profile",false);$("#pfAll").onclick=()=>setOnSteps("profile",true);
 function addStep(s){const at=selStep>=0?selStep+1:prog.steps.length;prog.steps.splice(at,0,s);selStep=at;renderProg()}
 $("#addPtp").onclick=()=>{const p=$("#addPt").value;if(!p)return toast("teach a point first","bad");addStep({type:"ptp",point:p,speed:Math.min(.2,API.info?.max_speed||.2)})};
 $("#addFree").onclick=()=>{const p=$("#addPt").value;if(!p)return toast("teach a point first","bad");addStep({type:"free",point:p,speed:Math.min(.2,API.info?.max_speed||.2)})};

@@ -590,6 +590,8 @@ Reachable from Windows at `http://127.0.0.1:8080/` (WSL forwards localhost). Wit
 | `POST /api/stop`, `/api/estop`, `/api/enable`, `/api/disable`, `/api/fault_reset` | – | success, message |
 | `POST /api/scene/box` | `{"name","size":[x,y,z],"x","y","z"}` | collision object |
 | `POST /api/scene/cylinder`, `/remove`, `/attach`, `/detach` | `{"name",…}` | collision objects |
+| `POST /api/scene/mesh` | `{"name","file","x","y","z"[,"roll","pitch","yaw","scale","units"]}` | CAD model (STEP / IGES / STL / OBJ / PLY / FERRO Studio `.npz`) as a collision object (v4.2) |
+| `POST /api/suggest` | pose | nearest poses that work: tool turned / tilted / point moved (v4.2) |
 | `POST /api/ik`, `/api/fk` | pose / `{"positions":[…]}` | joints / pose |
 | `POST /api/check` | `{"positions":[…], "deg":true}` | corrected target, warnings, dexterity – nothing moves |
 
@@ -672,12 +674,13 @@ with Ferro() as robot:                      # connects to whatever mode is runni
 | `joints()`, `joint_state()`, `velocities()`, `efforts()`, `tcp_pose()`, `gripper_opening()`, `drive_states()` | state |
 | `ready`, `moving`, `is_real`, `has_gripper` | properties |
 | `ik(pose, seed)`, `fk(positions)`, `check_state(positions)` | kinematics and collision check |
-| `add_box()`, `add_cylinder()`, `add_sphere()`, `remove_object()`, `attach_object()`, `detach_object()` | planning scene |
+| `add_box()`, `add_cylinder()`, `add_sphere()`, `add_mesh()`, `remove_object()`, `attach_object()`, `detach_object()` | planning scene; `add_mesh(name, file, pose, scale, units)` loads a CAD model (STEP / IGES need `pip install gmsh`), simplified to 20 000 triangles |
+| `suggest_pose(pose)` | for a pose that is unreachable / singular: up to 3 nearest poses that work, `[(text, Pose, joints)]`; `move_pose` puts the first one in its warning |
 | `guard()`, `check_trajectory(positions_list, cartesian)` | motion guard |
 | `joint_limits()`, `named_poses()`, `group_joints()` | model information |
 | `on_state(callback)`, `wait()` | callbacks / waiting |
 
-Every motion returns a `Result` (`success`, `message`, `error_code`, `duration`, `planning_time`, `trajectory`), truthy on success; with `wait=False` a `Motion` handle (`done()`, `result()`, `cancel()`). Attributes: `guard_enabled`, `linear_fallback`, `seeded_ik`, `planning_time`, `default_speed`.
+Every motion returns a `Result` (`success`, `message`, `error_code`, `duration`, `planning_time`, `trajectory`), truthy on success; with `wait=False` a `Motion` handle (`done()`, `result()`, `cancel()`). Attributes: `guard_enabled`, `linear_fallback`, `seeded_ik`, `planning_time`, `default_speed`, `free_tcp_speed` (0.25 m/s: a planned detour never moves the TCP faster), `auto_replan` (True: an object added or moved into the running path through the SDK / REST stops the arm, a new path to the same target is planned and run), `replan_wait_s` (20 s: no way round - keep trying this long).
 
 Examples (installed to `share/ferro_sdk/examples`): `hello_ferro.py`, `pick_and_place.py` (Gazebo), `rest_client.py` (plain Python, Windows), `ros_client_node.py`; C++: `ferro_examples_cpp/move_client`.
 

@@ -25,7 +25,10 @@ REST / JSON (Windows apps, PLC gateways, web pages, Excel, LabVIEW ... - no ROS 
   POST /api/gripper      {"command":"open|close"} or {"position":0.5}
   POST /api/stop | /api/estop | /api/enable | /api/disable | /api/fault_reset
   POST /api/scene/box    {"name":"fixture","size":[0.2,0.3,0.1],"x":0.6,"y":0,"z":0.05}
+  POST /api/scene/mesh   {"name":"cell","file":"/home/me/cell.step","x":1.2,"y":0,"z":0,"yaw":3.14,"scale":1,"units":"mm"}
+                         CAD model (STEP / IGES / STL / OBJ / PLY / FERRO Studio .npz) as a collision object
   POST /api/scene/remove {"name":"fixture"}
+  POST /api/suggest      {"x":..,"y":..,"z":..,"roll":..,"pitch":..,"yaw":..}  -> nearest poses that work
   POST /api/ik           {"x":..,"y":..,"z":..,"roll":..,"pitch":..,"yaw":..}  -> {"joints":[...]}
   POST /api/check        {"positions":[...]} -> range + singularity report of the joint move (nothing moves)
   any POST: "deg": true  -> positions / roll pitch yaw (and droll ..) in DEGREES
@@ -399,6 +402,13 @@ class FerroApi(Node):
             return res(r.add_box(b["name"], b["size"], _pose_from_json(b, r.base_frame)))
         if path == "/api/scene/cylinder":
             return res(r.add_cylinder(b["name"], b["height"], b["radius"], _pose_from_json(b, r.base_frame)))
+        if path == "/api/scene/mesh":
+            return res(r.add_mesh(b["name"], b["file"], _pose_from_json(b, r.base_frame), scale=float(b.get("scale", 1.0)),
+                                  units=b.get("units")))
+        if path == "/api/suggest":
+            sug = r.suggest_pose(_pose_from_json(b, r.base_frame))
+            return {"success": bool(sug), "suggestions": [{"text": t, "pose": p.as_dict(), "joints": q} for t, p, q in sug],
+                    "message": sug[0][0] if sug else "nothing nearby works"}
         if path == "/api/scene/remove":
             return res(r.remove_object(b["name"]))
         if path == "/api/scene/attach":
@@ -436,6 +446,8 @@ ENDPOINTS = {
     "POST /api/estop": "real arm: quick stop + disable all drives",
     "POST /api/enable | /api/disable | /api/fault_reset": "real-arm driver",
     "POST /api/scene/box": '{"name","size":[x,y,z],"x","y","z"[,"roll","pitch","yaw"]}',
+    "POST /api/scene/mesh": '{"name","file","x","y","z"[,"roll","pitch","yaw","scale","units"]}',
+    "POST /api/suggest": '{"x","y","z","roll","pitch","yaw"} -> nearest poses that work',
     "POST /api/scene/cylinder": '{"name","height","radius","x","y","z"}',
     "POST /api/scene/remove | attach | detach": '{"name"}',
     "POST /api/ik": "{pose} -> joints",

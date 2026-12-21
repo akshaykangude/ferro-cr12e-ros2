@@ -271,6 +271,10 @@ Select a step (click its row) — new steps are inserted after it.
 | **ZERO** | all joints 0° |
 
 Speed per step in % (capped by `max_speed`); ▲ ▼ reorder, ✕ delete.
+
+**Speed and curve for all moves (v4.2):** the row above the step table sets the speed % and / or the motion
+curve of the moves in one go — **selected** applies it to the selected step, **all moves** to every MOVE step
+(WAIT / HOME / ZERO / GRIP are not changed). Save the program afterwards.
 Type a **name** and press **💾 Save**. Programs are kept on the robot PC in
 `~/.ferro_web/programs/<name>.json`.
 

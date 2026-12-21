@@ -21,6 +21,7 @@ thread, so all calls can block safely from your main thread. If you pass your ow
 in a MultiThreadedExecutor (or another thread) and do not call blocking SDK methods from inside a
 callback of a single-threaded executor.
 """
+import copy
 import math
 import threading
 import time
@@ -28,6 +29,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence
 
+import numpy as np
 import rclpy
 from rclpy.action import ActionClient
 from rclpy.executors import SingleThreadedExecutor
@@ -36,19 +38,20 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 
 from builtin_interfaces.msg import Duration as DurationMsg
 from control_msgs.action import FollowJointTrajectory
-from geometry_msgs.msg import Pose as PoseMsg, PoseStamped
+from geometry_msgs.msg import Point, Pose as PoseMsg, PoseStamped
 from moveit_msgs.action import ExecuteTrajectory, MoveGroup
 from moveit_msgs.msg import (AttachedCollisionObject, CollisionObject, Constraints, JointConstraint,
                              MoveItErrorCodes, OrientationConstraint, PlanningScene, PositionConstraint,
                              RobotState as MoveItRobotState)
 from moveit_msgs.srv import ApplyPlanningScene, GetCartesianPath, GetPositionFK, GetPositionIK, GetStateValidity
 from sensor_msgs.msg import JointState
-from shape_msgs.msg import SolidPrimitive
+from shape_msgs.msg import Mesh, MeshTriangle, SolidPrimitive
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 from ferro_sdk.guard import Guard
+from ferro_sdk.path_tools import is_detour, mesh_for_scene, suggestion_poses, tcp_time_scale
 from ferro_sdk.motion_profiles import ProfileLib, parse as parse_profile, retime
 
 try:
@@ -243,6 +246,10 @@ class Ferro:
         self.linear_fallback = True      # straight line impossible (singularity / range) -> collision-free joint move
         self.profiles = ProfileLib()     # named motion profiles (~/.ferro/motion_profiles.json, shared with ferro_web)
         self.default_profile = None      # None = MoveIt's own timing; a name / dict = re-time every move with it
+        self.free_tcp_speed = 0.25       # m/s: a planned detour (OMPL went round something) never moves the TCP faster
+        self.auto_replan = True          # scene object added / moved into a running path: stop, re-plan, continue
+        self.replan_wait_s = 20.0        # no way round: keep trying this long (the object may be taken away)
+        self._scene_ver = 0              # +1 on every planning-scene change made through this SDK
         self._guard = None
         self._guard_warns = None
         self.planning_time = planning_time
@@ -578,7 +585,16 @@ class Ferro:
             if q is not None:
                 q, warns = self._better_ik(target, q)
                 return self.move_joints(q, speed=speed, planner=planner, wait=wait, _warns=warns, profile=profile)
-            self._warn(self._reach_warning(target))
+            rw = self._reach_warning(target)
+            try:                                  # nearest pose that works, as a hint
+                sug = self.suggest_pose(target, limit=1, budget_s=1.5)
+            except Exception:  # noqa: BLE001
+                sug = []
+            if sug:
+                t_, p_, _q = sug[0]
+                rw = rw + ["suggestion: %s -> pose (%.3f, %.3f, %.3f) rpy (%.1f, %.1f, %.1f) deg (robot.suggest_pose)"
+                           % ((t_, p_.x, p_.y, p_.z) + tuple(math.degrees(a) for a in p_.rpy))]
+            self._warn(rw)
         c = self._pose_constraints(target, tolerance)
         return self._plan_execute(c, speed, planner, self.arm_group, wait, warns=self._reach_warning(target),
                                   pose_goal=target, profile=profile)
@@ -730,6 +746,68 @@ class Ferro:
 
     def add_sphere(self, name: str, radius: float, pose, frame: Optional[str] = None) -> Result:
         return self._add_shape(name, SolidPrimitive.SPHERE, [radius], pose, frame)
+
+    def add_mesh(self, name: str, file: str, pose=(0.0, 0.0, 0.0), frame: Optional[str] = None, scale: float = 1.0,
+                 units: Optional[str] = None, max_triangles: int = 20000) -> Result:
+        """CAD model as a collision object: add_mesh("cell", "rob Layout.stp", (1.2, 0, 0, 0, 0, 3.1416)).
+        file: STEP / STP / IGES / IGS (needs 'pip install gmsh'), STL, OBJ, PLY, or a FERRO Studio data/cad/*.npz.
+        Simplified to max_triangles for fast checking. units: mesh files have none - None = auto (mm when the part
+        is > 20 units across) | 'mm' | 'm' | 'inch'. Placed with pose (x, y, z[, roll, pitch, yaw]) in frame."""
+        try:
+            V, F = mesh_for_scene(file, max_triangles, scale, units)
+        except ImportError as e:
+            return Result(False, "STEP / IGES import needs gmsh: pip install gmsh (%s)" % e)
+        except Exception as e:  # noqa: BLE001
+            return Result(False, "CAD file not loaded: %s" % e)
+        p = self._to_pose(pose if isinstance(pose, (tuple, list)) else (pose,), frame)
+        m = Mesh()
+        m.vertices = [Point(x=float(a), y=float(b), z=float(c)) for a, b, c in V]
+        m.triangles = [MeshTriangle(vertex_indices=[int(i), int(j), int(k)]) for i, j, k in F]
+        o = CollisionObject(id=name, operation=CollisionObject.ADD)
+        o.header.frame_id = p.frame
+        o.meshes.append(m)
+        o.mesh_poses.append(p.to_msg())
+        sc = PlanningScene(is_diff=True)
+        sc.world.collision_objects.append(o)
+        res = self._apply_scene(sc)
+        if res:
+            ext = V.max(0) - V.min(0)
+            res.message = "mesh '%s' added: %d triangles, %.2f x %.2f x %.2f m" % (name, len(F), *ext)
+        return res
+
+    def suggest_pose(self, *pose, frame: Optional[str] = None, max_tilt: float = 30.0, limit: int = 3,
+                     budget_s: float = 4.0):
+        """a pose that is not reachable / singular / in collision: the nearest poses that work - tool turned about
+        its axis, tilted (5 ... max_tilt deg), then the point moved (20 ... 500 mm). -> [(text, Pose, joints)]"""
+        target = self._to_pose(pose, frame)
+        g = self.guard()
+        T = np.eye(4)
+        T[:3, :3] = _R_from_quat(target.qx, target.qy, target.qz, target.qw)
+        T[:3, 3] = (target.x, target.y, target.z)
+        sh = (0.0, 0.0, 0.163)
+        if g is not None:
+            try:
+                sh = tuple(g._frames([0.0] * len(g.names))[1][1][1])
+            except Exception:  # noqa: BLE001
+                pass
+        out, end, seed = [], time.time() + budget_s, self.joints()
+        for text, M in suggestion_poses(T, sh, max_tilt):
+            if time.time() > end or len(out) >= limit:
+                break
+            if text.startswith("moved") and any(o[0].split(" mm ")[-1] == text.split(" mm ")[-1] for o in out):
+                continue                                   # one (the nearest) move per direction
+            r, pch, y = _rpy_from_R(M[:3, :3])
+            cand = Pose.from_rpy(M[0, 3], M[1, 3], M[2, 3], r, pch, y, frame=target.frame)
+            try:
+                q = self.ik(cand, seed=seed, timeout=0.05)
+            except FerroError:
+                q = None
+            if q is None:
+                continue
+            if g is not None and g.sigma(q) < g.warn_sigma:
+                continue
+            out.append((text, cand, q))
+        return out
 
     def remove_object(self, name: str) -> Result:
         o = CollisionObject(id=name, operation=CollisionObject.REMOVE)
@@ -898,6 +976,8 @@ class Ferro:
         if not self._scene.wait_for_service(timeout_sec=5.0):
             return Result(False, "/apply_planning_scene not available (move_group running?)")
         r = self._call(self._scene, ApplyPlanningScene.Request(scene=sc), timeout=5.0)
+        if r and r.success:
+            self._scene_ver += 1                 # a running motion checks its remaining path again
         return Result(bool(r and r.success), "scene updated" if r and r.success else "scene update failed")
 
     def _call(self, client, req, timeout=10.0):
@@ -947,7 +1027,7 @@ class Ferro:
         r = goal.request
         r.group_name = group
         r.pipeline_id, r.planner_id = pipeline, planner_id
-        r.num_planning_attempts = 3 if pipeline == "ompl" else 1
+        r.num_planning_attempts = 5 if pipeline == "ompl" else 1      # several solutions: MoveIt keeps the shortest
         r.allowed_planning_time = self.planning_time
         sp = self._speed(speed)
         r.max_velocity_scaling_factor = sp
@@ -1148,11 +1228,100 @@ class Ferro:
             return self._with_warns(Result(False, "motion cancelled"), warns)
         if prof:                                   # MoveIt planned the path, the motion profile times it
             out.planned_trajectory = self._retimed(out.planned_trajectory, prof, speed, accel)
-        res = self._execute(out.planned_trajectory, motion)
+        if not cartesian:
+            out.planned_trajectory = self._cap_tcp(out.planned_trajectory, warns)
+        res = self._execute(out.planned_trajectory, motion, replan=True)
+        tries = 0
+        while res is not None and str(res.message).startswith("REPLAN:") and tries < 3:
+            tries += 1                             # an object came into the path: stopped - plan again
+            why = res.message[7:].strip()
+            w = "object in the path (%s) - stopped, re-planning to the same target" % why
+            warns.append(w)
+            self._warn([w])
+            jt = out.planned_trajectory.joint_trajectory
+            last = dict(zip(jt.joint_names, jt.points[-1].positions))
+            g3 = MoveGroup.Goal()
+            g3.request = copy.deepcopy(goal.request)
+            g3.request.pipeline_id, g3.request.planner_id = self.PLANNERS["ompl"]
+            g3.request.num_planning_attempts = 5
+            c = Constraints()
+            for n in self.group_joints():
+                c.joint_constraints.append(JointConstraint(joint_name=n, position=float(last[n]), tolerance_above=1e-4,
+                                                           tolerance_below=1e-4, weight=1.0))
+            g3.request.goal_constraints = [c]
+            g3.request.start_state = MoveItRobotState(is_diff=True)
+            g3.planning_options = copy.deepcopy(goal.planning_options)
+            g3.planning_options.plan_only = True
+            g3.planning_options.replan = False
+            end = time.time() + self.replan_wait_s
+            out3 = None
+            while out3 is None and time.time() < end and not getattr(motion, "_cancelled", False):
+                out3, _err3 = plan(g3)
+                if out3 is None:
+                    time.sleep(1.0)
+            if out3 is None:
+                return self._with_warns(Result(False, "path blocked (%s) - no collision-free way around (waited %.0f s)"
+                                               % (why, self.replan_wait_s)), warns)
+            reason = self._guard_traj(out3.planned_trajectory, False, warns)
+            if reason:
+                return self._with_warns(Result(False, "trajectory refused by guard: " + reason), warns)
+            if prof:
+                out3.planned_trajectory = self._retimed(out3.planned_trajectory, prof, speed, accel)
+            out3.planned_trajectory = self._cap_tcp(out3.planned_trajectory, warns)
+            out = out3
+            res = self._execute(out.planned_trajectory, motion, replan=True)
+        if res is not None and str(res.message).startswith("REPLAN:"):
+            res = Result(False, "path blocked again and again (%s) - stopped" % res.message[7:].strip())
         res.planning_time = out.planning_time
         return self._with_warns(res, warns)
 
-    def _execute(self, robot_traj, motion):
+    def _cap_tcp(self, robot_traj, warns):
+        """a planned detour (the joint path leaves the straight joint line): stretch the time so the TCP stays
+        <= free_tcp_speed"""
+        g = self.guard()
+        jt = robot_traj.joint_trajectory
+        if g is None or len(jt.points) < 3 or self.free_tcp_speed <= 0:
+            return robot_traj
+        try:
+            idx = [list(jt.joint_names).index(n) for n in g.names]
+        except ValueError:
+            return robot_traj
+        pts = [[p.positions[i] for i in idx] for p in jt.points]
+        if not is_detour(pts):
+            return robot_traj
+        times = [p.time_from_start.sec + p.time_from_start.nanosec * 1e-9 for p in jt.points]
+        k = tcp_time_scale(g.fk, pts, times, self.free_tcp_speed)
+        if k <= 1.0:
+            return robot_traj
+        for p, t in zip(jt.points, times):
+            p.time_from_start = _dur(t * k)
+            p.velocities = [v / k for v in p.velocities]
+            p.accelerations = [a / (k * k) for a in p.accelerations]
+        w = "planned detour slowed down %.1fx (TCP <= %.0f mm/s)" % (k, 1000 * self.free_tcp_speed)
+        warns.append(w)
+        self.log.info(w)
+        return robot_traj
+
+    def _path_blocked(self, robot_traj, elapsed):
+        """'' or the collision of the first blocked point of the rest of the trajectory (scene changed)"""
+        jt = robot_traj.joint_trajectory
+        names = self.group_joints()
+        try:
+            idx = [list(jt.joint_names).index(n) for n in names]
+        except ValueError:
+            return ""
+        rest = [p for p in jt.points if p.time_from_start.sec + p.time_from_start.nanosec * 1e-9 >= elapsed]
+        step = max(1, len(rest) // 25)
+        for p in rest[::step] + rest[-1:]:
+            try:
+                ok, pairs = self.check_state([p.positions[i] for i in idx])
+            except FerroError:
+                return ""
+            if not ok:
+                return ", ".join("%s <-> %s" % pr for pr in pairs[:2]) or "collision"
+        return ""
+
+    def _execute(self, robot_traj, motion, replan=False):
         if not self._exe.wait_for_server(timeout_sec=10.0):
             return Result(False, "/execute_trajectory not available")
         g = ExecuteTrajectory.Goal(trajectory=robot_traj)
@@ -1160,7 +1329,18 @@ class Ferro:
         if gh is None or not gh.accepted:
             return Result(False, "execution rejected")
         motion._goal_handles.append(gh)
-        res = self._wait_future(gh.get_result_async(), None).result
+        fut = gh.get_result_async()
+        ver, t0 = self._scene_ver, time.time()
+        while not fut.done():                      # scene changed while moving: is the rest still free?
+            time.sleep(0.05)
+            if replan and self.auto_replan and self._scene_ver != ver and not fut.done():
+                ver = self._scene_ver
+                why = self._path_blocked(robot_traj, time.time() - t0)
+                if why:
+                    gh.cancel_goal_async()         # the controller holds the current position
+                    self._wait_future(fut, 3.0)
+                    return Result(False, "REPLAN: " + why)
+        res = fut.result().result
         jt = robot_traj.joint_trajectory
         dur = jt.points[-1].time_from_start if jt.points else None
         code = res.error_code.val
@@ -1179,6 +1359,19 @@ class Ferro:
         ok = res.error_code == FollowJointTrajectory.Result.SUCCESSFUL
         return Result(ok, "SUCCESS" if ok else (res.error_string or "error %d" % res.error_code), int(res.error_code),
                       last.sec + last.nanosec * 1e-9)
+
+
+def _R_from_quat(x, y, z, w):
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def _rpy_from_R(R):
+    p = math.asin(max(-1.0, min(1.0, -R[2, 0])))
+    if abs(math.cos(p)) > 1e-6:
+        return math.atan2(R[2, 1], R[2, 2]), p, math.atan2(R[1, 0], R[0, 0])
+    return math.atan2(-R[1, 2], R[1, 1]), p, 0.0
 
 
 def _dur(t: float) -> DurationMsg:

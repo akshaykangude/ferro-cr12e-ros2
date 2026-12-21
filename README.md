@@ -1,4 +1,17 @@
-# FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v4.1.0
+# FERRO — Web application (UI/UX) workspace · ROS 2 Humble · v4.2.0
+
+> **v4.2.0 (21 December 2026, test line `test/v5.0`, also on `main`):** the FERRO Studio 5.5 features for ROS 2.
+> - **CAD obstacles:** `robot.add_mesh("cell", "cell.step", (x, y, z, roll, pitch, yaw))` / `POST /api/scene/mesh` -
+>   STEP / IGES (needs `pip install gmsh`), STL, OBJ, PLY or a FERRO Studio `data/cad/*.npz`, simplified for fast checking.
+> - **Re-planning:** an object added or moved into the running path (through the SDK / REST) stops the arm, plans a
+>   new path to the same target and continues; no way round → keeps trying for `replan_wait_s` (20 s).
+> - **Safer detours:** OMPL keeps the best of 5 plans; a path that goes around something is slowed so the TCP stays
+>   ≤ `free_tcp_speed` (0.25 m/s).
+> - **Singularity help:** an unreachable / singular pose gives the nearest pose that works (tool turned, tilted, or
+>   the point moved) - `robot.suggest_pose()`, `POST /api/suggest`, and in the `move_pose` warning.
+> - **Web page:** speed % and motion curve for the selected step or **all moves** of a program in one go.
+> - Compliance stays in the Windows app only. Tested offline (logic, CAD loading, TCP cap, path check, suggestions);
+>   test on the arm / MoveIt before using it in production.
 
 > **v4.1.0 (15 December 2026, release, main = `release/v4.0`):** new motion curve **Sine 7-segment** – acceleration
 > rises as half a sine wave, dwells, falls as half a sine wave; deceleration the same; smooth jerk that starts and

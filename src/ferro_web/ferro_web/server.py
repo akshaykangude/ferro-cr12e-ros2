@@ -42,7 +42,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "4.1.0"
+VERSION = "4.2.0"
 MAX_STREAMS = 25
 
 
