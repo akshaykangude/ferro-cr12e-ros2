@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip pyyaml
+      - name: Python syntax check
+        run: python -m compileall -q src
+      - name: Validate XML package manifests
+        run: |
+          python - <<'EOF'
+          import pathlib, xml.etree.ElementTree as ET
+          files = list(pathlib.Path("src").rglob("package.xml"))
+          assert files, "No package.xml files found"
+          for f in files:
+              ET.parse(f)
+              print(f"OK: {f}")
+          EOF
+      - name: Validate YAML files
+        run: |
+          python - <<'EOF'
+          import pathlib, yaml
+          for f in list(pathlib.Path(".").glob("*.yaml")) + list(pathlib.Path("src").rglob("*.yaml")):
+              with open(f, encoding="utf-8") as fh:
+                  yaml.safe_load(fh)
+              print(f"OK: {f}")
+          EOF
